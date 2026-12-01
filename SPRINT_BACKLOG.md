@@ -4,10 +4,10 @@
 
 | # | Full Name | ID | College Email | Role (proposed, team to confirm) |
 |---|---|---|---|---|
-| 1 | Nofar Bulgaru | 324848969 | nofar.bulgaru@e.braude.ac.il | Scrum Master / UML and Architecture |
-| 2 | Ofir Haviv | 326397668 | ofir.haviv@e.braude.ac.il | Product Owner / Server and DB |
-| 3 | Meytar Yehosha | 211924410 | meytar.yehosha@e.braude.ac.il | Broadcast and OCSF |
-| 4 | Micheal Lucia | 213768120 | micheal.lucia@e.braude.ac.il | JavaFX Client and Tests |
+| 1 | Nofar Bulgaru | 324848969 | nofar.bulgaru@e.braude.ac.il | --- |
+| 2 | Ofir Haviv | 326397668 | ofir.haviv@e.braude.ac.il | --- |
+| 3 | Meytar Yehoshua | 211924410 | meytar.yehoshua@e.braude.ac.il |--- |
+| 4 | Michael Lucia | 213768120 | michael.lucia@e.braude.ac.il | --- |
 
 ---
 
