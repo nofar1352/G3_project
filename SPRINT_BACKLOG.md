@@ -28,7 +28,7 @@ The full Product Backlog covers all development tasks up to the final submission
 | S1-T3 | Package diagram: layers client.boundary, client.control, common.protocol, common.entity, server.control, server.dao, with JavaFX, OCSF and JDBC as external packages, and no cyclic dependencies | Architecture | Micheal, Meytar | 3 | Done |
 | S1-T4 | Define ECB architecture: Boundary, Control and Entity classes with responsibilities, as input for the Sprint 2 Class diagram | Architecture; FR-01 to FR-06 | Micheal, Meytar | 4 | Done |
 | S1-T5 | Import all diagrams into one Visual Paradigm project G3_Assignment2.vpp (version 18.1), keeping the existing Use Case diagram | Deliverable 1 | Micheal | 2 | Done |
-| S1-T6 | Create the GitHub repository, .gitignore, and the SPRINT_BACKLOG.md and ARCHITECTURE.md skeletons | Docs-as-Code | Not yet assigned | 2 | Carried over |
+| S1-T6 | Create the GitHub repository, .gitignore, and the SPRINT_BACKLOG.md and ARCHITECTURE.md skeletons | Docs-as-Code | Meytar | 2 | Carried over |
 | S1-T7 | Traceability check: map each diagram and class to FR, NFR and AT IDs, and record gaps for the Product Backlog | All FR, NFR, AT | Not yet assigned | 2 | Carried over |
 
 **Total planned hours:** 20
