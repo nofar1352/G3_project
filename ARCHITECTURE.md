@@ -8,10 +8,10 @@
 
 | Team Member | Full Name | Student ID | College Email | Responsibility |
 |---|---|---|---|---|
-| Student 1 | TBD | TBD | TBD | Domain entities and enums, EventDao, TaskDao, ResourceDao, UserAccountDao, ReservationController, ResourceController, and allocation strategy and control. |
-| Student 2 | TBD | TBD | TBD | Server-side controllers, audit logging, OCSF server communication, and shared protocol. |
-| Student 3 | TBD | TBD | TBD | Client-side JavaFX views, client controllers, and OCSF client communication. |
-| Student 4 | TBD | TBD | TBD | Report generation, report data access, administrator view, report client controller, and monthly report scheduling. |
+| Student 1 | Nofar Anger | 324848969 | nofar.bulgaru@e.braude.ac.il | Domain entities and enums, EventDao, TaskDao, ResourceDao, UserAccountDao, ReservationController, ResourceController, and allocation strategy and control. |
+| Student 2 | Meytar Yehoshua | 211924410 | meytar.yehoshua@e.braude.ac.il | Server-side controllers, audit logging, OCSF server communication, and shared protocol. |
+| Student 3 | Michael Lucia | 213768120 | michael.lucia@e.braude.ac.il | Client-side JavaFX views, client controllers, and OCSF client communication. |
+| Student 4 | Ofir Haviv | 326397668 | ofir.haviv@e.braude.ac.il | Report generation, report data access, administrator view, report client controller, and monthly report scheduling. |
 
 **GitHub repository:** TBD
 
