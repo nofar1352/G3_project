@@ -4,7 +4,7 @@
 
 | # | Full Name | ID | College Email | Role (proposed, team to confirm) |
 |---|---|---|---|---|
-| 1 | Nofar Bulgaru | 324848969 | nofar.bulgaru@e.braude.ac.il | --- |
+| 1 | Nofar Anger | 324848969 | nofar.bulgaru@e.braude.ac.il | --- |
 | 2 | Ofir Haviv | 326397668 | ofir.haviv@e.braude.ac.il | --- |
 | 3 | Meytar Yehoshua | 211924410 | meytar.yehoshua@e.braude.ac.il |--- |
 | 4 | Michael Lucia | 213768120 | michael.lucia@e.braude.ac.il | --- |
