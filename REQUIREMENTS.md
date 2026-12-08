@@ -2,9 +2,9 @@
 
 **Group Number:** 3  
 **Team Members:** [Full name | ID number | College email for each member]
-[Nofar Bulgaru | 324848969 | nofar.bulgaru@e.braude.ac.il]
+[Nofar Anger | 324848969 | nofar.bulgaru@e.braude.ac.il]
 [Ofir Haviv | 326397668 | ofir.haviv@e.braude.ac.il]
-[Meytar Yehosha | 211924410 | meytar.yehoshua@e.braude.ac.il]
+[Meytar Yehoshua | 211924410 | meytar.yehoshua@e.braude.ac.il]
 [Michael Lucia | 213768120 | michael.lucia@e.braude.ac.il]
 
 ## 1. Scope and Use Case References
