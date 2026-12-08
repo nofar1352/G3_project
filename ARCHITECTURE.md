@@ -19,32 +19,34 @@
 
 ### 2.1 Resource Package Reservation – Activity Diagram
 
-![Resource Package Reservation](diagrams/ACTIVITY1.png)
+![Resource Package Reservation](diagram/ACTIVITY1.jpg)
 
 ### 2.2 SLA Report Generation and Viewing – Activity Diagram
 
-![SLA Report Generation and Viewing](diagrams/ACTIVITY2.png)
+![SLA Report Generation and Viewing](diagram/ACTIVITY2.jpg)
 
 ### 2.3 ECB Class Diagram
 
-![ECB Class Diagram](diagrams/class_diagram_ecb.png)
+![ECB Class Diagram](diagram/class_diagram_ecb.jpg)
 
 ### 2.4 Resource Package Reservation – Sequence Diagram
 
-![Resource Package Reservation Sequence](diagrams/sequence_reservation_ecb.png)
+![Resource Package Reservation Sequence](diagram/sequence_reservation_ecb.jpg)
 
 ### 2.5 SLA Report Generation and Viewing – Sequence Diagram
 
-![SLA Report Sequence](diagrams/sequence_sla_ecb.png)
+![SLA Report Sequence](diagram/sequence_sla_ecb.jpg)
 
 ### 2.6 Package Diagram
 
-![Package Diagram](diagrams/PACKAGE.png)
+![Package Diagram](diagram/PACK.jpg)
 
 ## 3. Design Patterns
 
 - **Strategy:** `AllocationController` uses `AllocationStrategy`, with `ClosestAvailableStrategy` as a concrete strategy. This allows additional resource allocation criteria to be introduced without changing the allocation controller's selection logic.
+
 - **Observer:** The OCSF server broadcasts status updates to connected clients, supporting live synchronization without polling.
+
 - **Adapter:** `SettlementAdapter` provides an interface to the simulated national settlement system, separating settlement logic from the external service.
 
 ## 4. Race Condition Prevention
