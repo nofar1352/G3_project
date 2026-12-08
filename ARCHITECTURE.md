@@ -1,6 +1,6 @@
 # Architecture – CrisisSync
 
-**Course:** 61756 Software Engineering Methods  
+**Course:** Software Engineering Methods  
 **Assignment:** 2 – UML + ECB, Distributed Prototype (OCSF + JDBC), and SCRUM  
 **Group:** 3
 
@@ -13,7 +13,7 @@
 | Student 3 | Michael Lucia | 213768120 | michael.lucia@e.braude.ac.il | Client-side JavaFX views, client controllers, and OCSF client communication. |
 | Student 4 | Ofir Haviv | 326397668 | ofir.haviv@e.braude.ac.il | Report generation, report data access, administrator view, report client controller, and monthly report scheduling. |
 
-**GitHub repository:** TBD
+**GitHub repository:** (https://github.com/nofar1352/G3_project)
 
 ## 2. UML Diagrams
 
