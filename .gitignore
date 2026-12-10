@@ -1,0 +1,53 @@
+# IntelliJ IDEA
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+
+# Maven generated files
+target/
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+pom.xml.next
+release.properties
+
+# Compiled Java files
+*.class
+
+# macOS generated files
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+.fseventsd
+
+# Windows generated files
+Thumbs.db
+Desktop.ini
+
+# VS Code
+.vscode/
+
+# Eclipse
+.settings/
+.project
+.classpath
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+*.swp
+
+# JVM crash reports
+hs_err_pid*
+replay_pid*
+
+# Local credentials
+.env
+.env.*
+!.env.example
+database-local.properties
+application-local.properties
