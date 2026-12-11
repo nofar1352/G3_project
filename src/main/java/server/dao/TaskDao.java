@@ -40,6 +40,19 @@ public class TaskDao {
     public boolean allPredecessorsCompleted(Connection tx,int taskId){
         try(PreparedStatement p=tx.prepareStatement("SELECT t.status FROM tasks t JOIN task_dependencies d ON t.id=d.predecessorTaskId WHERE d.successorTaskId=? FOR UPDATE")){p.setInt(1,taskId);try(ResultSet r=p.executeQuery()){while(r.next())if(!"Completed".equals(r.getString(1)))return false;return true;}}catch(SQLException e){throw new IllegalStateException(e);}
     }
+    // Returns the id of the Field Commander crew member reserved for the task, or null if none.
+    public Integer findAssignedCommanderId(Connection tx, int taskId) {
+        String sql = "SELECT c.id FROM task_resources tr JOIN crew_members c ON c.id = tr.resourceId "
+                + "WHERE tr.taskId = ? AND c.crewRole = 'FieldCommander'";
+        try (PreparedStatement p = tx.prepareStatement(sql)) {
+            p.setInt(1, taskId);
+            try (ResultSet r = p.executeQuery()) {
+                return r.next() ? r.getInt(1) : null;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
     // Supply a dedicated connection per request; never share an active transaction.
     public Connection begin(){try{if(!connection.getAutoCommit())throw new IllegalStateException("Transaction already active");connection.setAutoCommit(false);return connection;}catch(SQLException e){throw new IllegalStateException(e);}}
     public void commit(Connection tx){try{tx.commit();tx.setAutoCommit(true);}catch(SQLException e){throw new IllegalStateException(e);}}
