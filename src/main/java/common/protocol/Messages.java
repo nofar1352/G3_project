@@ -28,6 +28,11 @@ public enum Messages {
     COUNT_CANCELLATION,         // Integer taskId -> Integer affected tasks (Dispatcher)
     CANCEL_TASK,                // Integer taskId -> Integer cancelled tasks (Dispatcher)
 
+    VIEW_UTILIZATION_REPORT,
+    LIST_ACCOUNTS,
+    GENERATE_SLA_REPORT, // YearMonth -> MonthlySlaReport
+    VIEW_SLA_REPORT, // YearMonth -> MonthlySlaReport
+
     // ---- Audit log (Administrator) ----
     GET_AUDIT_LOG,              // Integer limit -> ArrayList<AuditLogEntry>
 
@@ -36,6 +41,8 @@ public enum Messages {
     RESOURCES_UPDATED;          // null: resources changed, clients should refresh
 
     // ---- Request payloads ----
+
+    public record AccountSummary(int id, String username, common.entity.UserRole role) implements Serializable {}
 
     public record LoginRequest(String username, String password) implements Serializable {
         private static final long serialVersionUID = 1L;

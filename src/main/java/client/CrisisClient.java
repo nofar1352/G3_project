@@ -114,6 +114,18 @@ public class CrisisClient extends EnhancedClient {
     // Live updates pushed by the server (Observer)
     // ------------------------------------------------------------------
 
+    public CompletableFuture<common.entity.MonthlySlaReport> getSlaReport(java.time.YearMonth month, boolean generate) {
+        return request(generate ? Messages.GENERATE_SLA_REPORT : Messages.VIEW_SLA_REPORT, month)
+                .thenApply(response -> response.payloadAs(common.entity.MonthlySlaReport.class));
+    }
+
+    public CompletableFuture<common.entity.UtilizationReport> getUtilizationReport() {
+        return request(Messages.VIEW_UTILIZATION_REPORT,null).thenApply(r -> r.payloadAs(common.entity.UtilizationReport.class));
+    }
+    @SuppressWarnings("unchecked")
+    public CompletableFuture<List<Messages.AccountSummary>> listAccounts() {
+        return request(Messages.LIST_ACCOUNTS,null).thenApply(r -> (List<Messages.AccountSummary>) r.payloadAs(ArrayList.class));
+    }
     public void onTasksUpdated(Runnable listener) {
         onPush(Messages.TASKS_UPDATED, envelope -> listener.run());
     }
