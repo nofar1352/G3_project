@@ -364,34 +364,32 @@ public class ResourceDao {
             throw new IllegalArgumentException(
                     "Invalid operational status");
         }
+
         String sql = """
-                UPDATE resources
-                SET last_status_update =
-                    CASE WHEN status <> ? THEN NOW(6)
-                         ELSE last_status_update END,
-                    status=?,
-                    currentStationId=?,
-                    version=version+1
-                WHERE id=?
-                AND version=?
-                AND EXISTS (
-                    SELECT 1 FROM equipment e
-                    WHERE e.id=resources.id
-                )
-                AND NOT EXISTS (
-                    SELECT 1 FROM task_resources tr
-                    WHERE tr.resourceId=resources.id
-                )
-                """;
+            UPDATE resources
+            SET last_status_update = NOW(6),
+                status=?,
+                currentStationId=?,
+                version=version+1
+            WHERE id=?
+            AND version=?
+            AND EXISTS (
+                SELECT 1 FROM equipment e
+                WHERE e.id=resources.id
+            )
+            AND NOT EXISTS (
+                SELECT 1 FROM task_resources tr
+                WHERE tr.resourceId=resources.id
+            )
+            """;
 
         try (PreparedStatement p =
                      connection.prepareStatement(sql)) {
 
             p.setString(1, status.name());
-            p.setString(2, status.name());
-            p.setInt(3, stationId);
-            p.setInt(4, id);
-            p.setInt(5, expectedVersion);
+            p.setInt(2, stationId);
+            p.setInt(3, id);
+            p.setInt(4, expectedVersion);
 
             return p.executeUpdate() == 1;
 
