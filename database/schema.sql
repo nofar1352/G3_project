@@ -5,10 +5,20 @@ CREATE TABLE IF NOT EXISTS user_accounts (
  role ENUM('Administrator','LogisticsOfficer','Dispatcher','FieldCommander','FieldCrewMember') NOT NULL
 ) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS events (
- id INT PRIMARY KEY, name VARCHAR(255) NOT NULL,
- type ENUM('StructureCollapse','Fire','TrafficAccident','HazmatLeak','NaturalDisaster') NOT NULL,
- location VARCHAR(255) NOT NULL, openedAt DATETIME(6) NOT NULL, closedAt DATETIME(6), cancelledAt DATETIME(6),
- status ENUM('Open','Closed','Cancelled') NOT NULL
+id INT AUTO_INCREMENT PRIMARY KEY,
+name VARCHAR(255) NOT NULL,
+type ENUM(
+'StructureCollapse',
+'Fire',
+'TrafficAccident',
+'HazmatLeak',
+'NaturalDisaster'
+) NOT NULL,
+ocation VARCHAR(255) NOT NULL,
+openedAt DATETIME(6) NOT NULL,
+closedAt DATETIME(6),
+cancelledAt DATETIME(6),
+status ENUM('Open','Closed','Cancelled') NOT NULL
 ) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS tasks (
  id INT PRIMARY KEY, eventId INT NOT NULL, name VARCHAR(255) NOT NULL, estimatedDuration BIGINT NOT NULL COMMENT 'seconds',
@@ -24,6 +34,7 @@ CREATE TABLE IF NOT EXISTS resource_packages (
 ) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS resources (
  id INT PRIMARY KEY, currentStationId INT NOT NULL,
+ last_status_update DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
  status ENUM('Available','Reserved','OutOfService','Unavailable') NOT NULL, version INT NOT NULL DEFAULT 0
 ) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS equipment (
@@ -45,4 +56,23 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 ) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS monthly_sla_reports (
  month CHAR(7) PRIMARY KEY, averageDurations JSON NOT NULL, savedAt DATETIME(6) NOT NULL
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS resource_usage (
+id INT AUTO_INCREMENT PRIMARY KEY,
+taskId INT NOT NULL,
+resourceId INT NOT NULL,
+startedAt DATETIME(6) NOT NULL,
+endedAt DATETIME(6),
+usageHours DECIMAL(12,4),
+hourlyRate DECIMAL(12,2),
+consumableCost DECIMAL(12,2),
+ FOREIGN KEY(taskId) REFERENCES tasks(id),
+ FOREIGN KEY(resourceId) REFERENCES resources(id)
+) ENGINE=InnoDB;
+
+
+CREATE TABLE IF NOT EXISTS settlements (
+eventId INT PRIMARY KEY,totalCost DECIMAL(14,2) NOT NULL,
+transactionToken VARCHAR(255) NOT NULL UNIQUE,settledAt DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+FOREIGN KEY(eventId) REFERENCES events(id)
 ) ENGINE=InnoDB;

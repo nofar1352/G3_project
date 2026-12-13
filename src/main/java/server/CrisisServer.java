@@ -1,7 +1,13 @@
 package server;
 
+import common.entity.Equipment;
+import server.control.ResourceController;
 import common.entity.AuditLogEntry;
 import common.entity.Resource;
+import common.entity.Event;
+import common.entity.UserAccount;
+import server.control.AuthenticationController;
+import server.control.EventController;
 import common.entity.UserRole;
 import common.protocol.Messages;
 import il.ac.braude.ocsfplus.protocol.MessageEnvelope;
@@ -15,16 +21,10 @@ import server.dao.AuditLogDao;
 import server.dao.ResourceDao;
 import server.dao.TaskDao;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
 import java.sql.DriverManager;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
 
@@ -85,6 +85,17 @@ public class CrisisServer extends EnhancedServer {
         registerHandler(Messages.CANCEL_TASK, secured(this::handleCancelTask));
 
         registerHandler(Messages.GET_AUDIT_LOG, secured(this::handleGetAuditLog));
+
+        registerHandler(Messages.UPDATE_RESOURCE_STATUS, secured(this::handleUpdateResourceStatus));
+        registerHandler(Messages.MOVE_EQUIPMENT, secured(this::handleMoveEquipment));
+        registerHandler(Messages.START_SHIFT, secured(this::handleStartShift));
+        registerHandler(Messages.GET_ALL_EQUIPMENT, secured(this::handleGetAllEquipment));
+        registerHandler(Messages.REPORT_FAILURE, secured(this::handleReportFailure));
+        registerHandler(Messages.OPEN_EVENT, secured(this::handleOpenEvent));
+        registerHandler(Messages.CANCEL_EVENT, secured(this::handleCancelEvent));
+        registerHandler(Messages.CLOSE_EVENT, secured(this::handleCloseEvent));
+        registerHandler(Messages.GET_EVENT_STATUS, secured(this::handleGetEventStatus));
+        registerHandler(Messages.UPDATE_EQUIPMENT, secured(this::handleUpdateEquipment));
     }
 
     // Turns "not logged in" / "wrong role" into a clear BAD_REQUEST answer.
@@ -103,47 +114,48 @@ public class CrisisServer extends EnhancedServer {
     // Session
     // ------------------------------------------------------------------
 
-    private MessageEnvelope handleLogin(MessageEnvelope request, ConnectionToClient client) throws Exception {
-        Messages.LoginRequest login = request.payloadAs(Messages.LoginRequest.class);
+    private MessageEnvelope handleLogin(
+            MessageEnvelope request,
+            ConnectionToClient client) throws Exception {
+
+        Messages.LoginRequest login =
+                request.payloadAs(Messages.LoginRequest.class);
+
+        client.setInfo(USER_ID, null);
+        client.setInfo(ROLE, null);
+
         try (Connection db = openConnection()) {
-            Object[] user = findUser(db, login.username(), login.password());
+
+            AuthenticationController controller =
+                    new AuthenticationController(db);
+
+            UserAccount user = controller.authenticate(
+                    login.username(),
+                    login.password()
+            );
+
             if (user == null) {
+
                 log(client, "LOGIN failed for " + login.username());
-                return MessageEnvelope.badRequest(request, "Wrong username or password");
-            }
-            client.setInfo(USER_ID, user[0]);
-            client.setInfo(ROLE, user[1]);
-            log(client, "LOGIN " + login.username() + " as " + user[1]);
-            return MessageEnvelope.ok(request, (Integer) user[0]);
-        }
-    }
 
-    /**
-     * TEMPORARY until AuthenticationController / UserAccountDao exist.
-     * Returns {Integer userId, UserRole role} or null.
-     * Assumes passwordHash holds the SHA-256 hex of the password.
-     */
-    private Object[] findUser(Connection db, String username, String password) throws SQLException {
-        String sql = "SELECT id, passwordHash, role FROM user_accounts WHERE username = ?";
-        try (PreparedStatement p = db.prepareStatement(sql)) {
-            p.setString(1, username);
-            try (ResultSet r = p.executeQuery()) {
-                if (!r.next() || !r.getString("passwordHash").equalsIgnoreCase(sha256(password))) {
-                    return null;
-                }
-                return new Object[] { r.getInt("id"), UserRole.valueOf(r.getString("role")) };
+                return MessageEnvelope.badRequest(
+                        request, "Wrong username or password");
             }
-        }
-    }
 
-    private static String sha256(String text) {
-        try {
-            byte[] hash = MessageDigest.getInstance("SHA-256")
-                    .digest(text.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hash);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
+            client.setInfo(USER_ID, user.getId());
+            client.setInfo(ROLE, user.getRole());
+
+            log(client, "LOGIN " + user.getUsername()
+                    + " as " + user.getRole());
+            return MessageEnvelope.ok(
+                    request,
+                    new Messages.LoginResponse(
+                            user.getId(),
+                            user.getRole()
+                    )
+            );
         }
+
     }
 
     private MessageEnvelope handleLogout(MessageEnvelope request, ConnectionToClient client) {
@@ -359,6 +371,339 @@ public class CrisisServer extends EnhancedServer {
             server.listen();
         } catch (Exception e) {
             System.err.println("[SERVER] Failed to start on port " + port + ": " + e.getMessage());
+        }
+    }
+    // Update resource operational status.
+    private MessageEnvelope handleUpdateResourceStatus(
+            MessageEnvelope request,
+            ConnectionToClient client) throws Exception {
+
+        int userId = requireRole(
+                client, UserRole.LogisticsOfficer);
+
+        Messages.UpdateStatusRequest data =
+                request.payloadAs(
+                        Messages.UpdateStatusRequest.class);
+
+        try (Connection db = openConnection()) {
+
+            ResourceController controller =
+                    new ResourceController(new ResourceDao(db));
+
+            controller.updateStatus(
+                    userId, data.id(), data.status());
+
+        } catch (IllegalArgumentException | IllegalStateException e) {
+
+            log(client, "UPDATE RESOURCE FAILED: " + e.getMessage());
+
+            return MessageEnvelope.badRequest(
+                    request, e.getMessage());
+        }
+
+        log(client, "UPDATE RESOURCE " + data.id()
+                + " -> " + data.status());
+
+        broadcastChanges();
+
+        return MessageEnvelope.ok(request, null);
+    }
+
+    // Transfer equipment between stations.
+    private MessageEnvelope handleMoveEquipment(
+            MessageEnvelope request,
+            ConnectionToClient client) throws Exception {
+
+        int userId = requireRole(
+                client, UserRole.LogisticsOfficer);
+
+        Messages.MoveEquipmentRequest data =
+                request.payloadAs(
+                        Messages.MoveEquipmentRequest.class);
+
+        try (Connection db = openConnection()) {
+
+            ResourceController controller =
+                    new ResourceController(new ResourceDao(db));
+
+            controller.moveEquipment(
+                    userId, data.id(), data.stationId());
+
+        } catch (IllegalArgumentException | IllegalStateException e) {
+
+            log(client, "MOVE EQUIPMENT FAILED: " + e.getMessage());
+
+            return MessageEnvelope.badRequest(
+                    request, e.getMessage());
+        }
+
+        log(client, "MOVE EQUIPMENT " + data.id()
+                + " -> Station " + data.stationId());
+
+        broadcastChanges();
+
+        return MessageEnvelope.ok(request, null);
+    }
+
+    // Update crew member availability.
+    private MessageEnvelope handleStartShift(
+            MessageEnvelope request,
+            ConnectionToClient client) throws Exception {
+
+        int userId = requireRole(
+                client, UserRole.LogisticsOfficer);
+
+        Messages.StartShiftRequest data =
+                request.payloadAs(
+                        Messages.StartShiftRequest.class);
+
+        try (Connection db = openConnection()) {
+
+            ResourceController controller =
+                    new ResourceController(new ResourceDao(db));
+
+            controller.startShift(
+                    userId, data.id(), data.available());
+
+        } catch (IllegalArgumentException | IllegalStateException e) {
+
+            log(client, "START SHIFT FAILED: " + e.getMessage());
+
+            return MessageEnvelope.badRequest(
+                    request, e.getMessage());
+        }
+
+        log(client, "UPDATE CREW " + data.id()
+                + " Availability: " + data.available());
+
+        broadcastChanges();
+
+        return MessageEnvelope.ok(request, null);
+    }
+
+    // Report a resource failure.
+    private MessageEnvelope handleReportFailure(
+            MessageEnvelope request,
+            ConnectionToClient client) throws Exception {
+
+        int userId = requireRole(
+                client, UserRole.FieldCrewMember);
+
+        Integer id = request.payloadAs(Integer.class);
+
+        if (id == null) {
+            return MessageEnvelope.badRequest(
+                    request, "Resource ID is required");
+        }
+
+        try (Connection db = openConnection()) {
+
+            ResourceController controller =
+                    new ResourceController(new ResourceDao(db));
+
+            controller.reportFailure(userId, id);
+
+        } catch (IllegalArgumentException | IllegalStateException e) {
+
+            log(client, "REPORT FAILURE REJECTED: " + e.getMessage());
+
+            return MessageEnvelope.badRequest(
+                    request, e.getMessage());
+        }
+
+        log(client, "RESOURCE FAILURE " + id);
+
+        broadcastChanges();
+
+        return MessageEnvelope.ok(request, null);
+    }
+
+    private MessageEnvelope handleGetAllEquipment(
+            MessageEnvelope request,
+            ConnectionToClient client) throws Exception {
+
+        requireRole(client, UserRole.LogisticsOfficer);
+
+        try (Connection db = openConnection()) {
+
+            ResourceController controller =
+                    new ResourceController(new ResourceDao(db));
+
+            List<Equipment> equipment =
+                    controller.getAllEquipment();
+
+            log(client, "READ equipment: " + equipment.size());
+
+            return MessageEnvelope.ok(
+                    request,
+                    MessageEnvelope.serializableList(equipment));
+        }
+    }
+    private MessageEnvelope handleOpenEvent(
+            MessageEnvelope request,
+            ConnectionToClient client) throws Exception {
+
+        int userId = requireRole(client, UserRole.Dispatcher);
+
+        Messages.OpenEventRequest data =
+                request.payloadAs(Messages.OpenEventRequest.class);
+
+        try (Connection db = openConnection()) {
+
+            EventController controller = new EventController(db);
+
+            Event event = controller.openEvent(
+                    userId,
+                    data.name(),
+                    data.type(),
+                    data.location()
+            );
+
+            log(client, "OPEN event " + event.getId());
+
+            broadcastChanges();
+
+            return MessageEnvelope.ok(request, event.getId());
+
+        } catch (IllegalArgumentException | IllegalStateException e) {
+
+            return MessageEnvelope.badRequest(
+                    request, e.getMessage());
+        }
+    }
+    private MessageEnvelope handleCancelEvent(
+            MessageEnvelope request,
+            ConnectionToClient client) throws Exception {
+
+        int userId = requireRole(client, UserRole.Dispatcher);
+
+        int eventId = request.payloadAs(Integer.class);
+
+        try (Connection db = openConnection()) {
+
+            EventController controller = new EventController(db);
+
+            controller.cancelEvent(userId, eventId);
+
+            log(client, "CANCEL event " + eventId);
+
+            broadcastChanges();
+
+            return MessageEnvelope.ok(request, null);
+
+        } catch (IllegalArgumentException | IllegalStateException e) {
+
+            return MessageEnvelope.badRequest(
+                    request, e.getMessage());
+        }
+    }
+    private MessageEnvelope handleCloseEvent(
+            MessageEnvelope request,
+            ConnectionToClient client) throws Exception {
+
+        int userId = requireRole(client, UserRole.Dispatcher);
+
+        int eventId = request.payloadAs(Integer.class);
+
+        try (Connection db = openConnection()) {
+
+            EventController controller = new EventController(db);
+
+            boolean closed = controller.closeEvent(userId, eventId);
+
+            if (closed) {
+
+                log(client, "CLOSE event " + eventId);
+
+                broadcastChanges();
+
+            } else {
+
+                log(client, "CLOSE event " + eventId + " DENIED");
+            }
+
+            return MessageEnvelope.ok(request, closed);
+
+        } catch (IllegalArgumentException | IllegalStateException e) {
+
+            log(client, "CLOSE event " + eventId
+                    + " FAILED: " + e.getMessage());
+
+            return MessageEnvelope.badRequest(
+                    request, e.getMessage());
+        }
+    }
+    private MessageEnvelope handleGetEventStatus(
+            MessageEnvelope request,
+            ConnectionToClient client) throws Exception {
+
+        requireUser(client);
+
+        int eventId = request.payloadAs(Integer.class);
+
+        try (Connection db = openConnection()) {
+
+            EventController controller = new EventController(db);
+
+            String status = controller.getStatus(eventId);
+
+            log(client, "READ event " + eventId + ": " + status);
+
+            return MessageEnvelope.ok(request, status);
+
+        } catch (IllegalArgumentException | IllegalStateException e) {
+
+            return MessageEnvelope.badRequest(
+                    request, e.getMessage());
+        }
+    }
+    private MessageEnvelope handleUpdateEquipment(
+            MessageEnvelope request,
+            ConnectionToClient client) throws Exception {
+
+        int userId = requireRole(
+                client, UserRole.LogisticsOfficer);
+
+        Messages.UpdateEquipmentRequest data =
+                request.payloadAs(
+                        Messages.UpdateEquipmentRequest.class);
+
+        try (Connection db = openConnection()) {
+
+            ResourceController controller =
+                    new ResourceController(new ResourceDao(db));
+
+            boolean updated = controller.updateEquipment(
+                    userId,
+                    data.id(),
+                    data.status(),
+                    data.stationId(),
+                    data.expectedVersion()
+            );
+
+            if (!updated) {
+
+                log(client, "UPDATE equipment "
+                        + data.id() + " -> CONFLICT");
+
+                return MessageEnvelope.conflict(
+                        request,
+                        "Update conflict: equipment changed "
+                                + "or is no longer available for editing"
+                );
+            }
+
+            log(client, "UPDATE equipment "
+                    + data.id() + " -> SUCCESS");
+
+            broadcastChanges();
+
+            return MessageEnvelope.ok(request, null);
+
+        } catch (IllegalArgumentException e) {
+
+            return MessageEnvelope.badRequest(
+                    request, e.getMessage());
         }
     }
 }

@@ -1,7 +1,11 @@
 package client;
 
 import common.entity.AuditLogEntry;
+import common.entity.ResourceStatus;
+import common.entity.EventType;
+import common.entity.Equipment;
 import common.protocol.Messages;
+
 import il.ac.braude.ocsfplus.client.EnhancedClient;
 import il.ac.braude.ocsfplus.protocol.MessageEnvelope;
 import il.ac.braude.ocsfplus.protocol.ResponseStatus;
@@ -14,20 +18,21 @@ import java.util.concurrent.CompletableFuture;
 /**
  * CrisisSync OCSF client.
  *
- * - Host and port come from the login screen (never hard-coded localhost).
- * - Every method returns a CompletableFuture immediately, so the JavaFX
- *   thread never waits for the network.
- * - A non-OK answer completes the future with a ServerRejectedException
- *   that carries the server's status and message.
- * - Server pushes (TASKS_UPDATED, RESOURCES_UPDATED) reach registered listeners.
+ * - Host and port come from the login screen.
+ * - Asynchronous client-server communication.
+ * - Non-OK responses become ServerRejectedException.
+ * - Server pushes reach registered listeners.
  */
 public class CrisisClient extends EnhancedClient {
 
-    /** The server answered, but not with OK (conflict, not found, not allowed...). */
-    public static class ServerRejectedException extends RuntimeException {
+    public static class ServerRejectedException
+            extends RuntimeException {
+
         private final ResponseStatus status;
 
-        public ServerRejectedException(ResponseStatus status, String message) {
+        public ServerRejectedException(
+                ResponseStatus status, String message) {
+
             super(message);
             this.status = status;
         }
@@ -41,103 +46,239 @@ public class CrisisClient extends EnhancedClient {
         super(host, port);
     }
 
-    // ------------------------------------------------------------------
+    // ------------------------------------------------
     // Session
-    // ------------------------------------------------------------------
+    // ------------------------------------------------
 
-    // Returns the logged-in user's id.
-    public CompletableFuture<Integer> login(String username, String password) {
-        return request(Messages.LOGIN, new Messages.LoginRequest(username, password))
-                .thenApply(response -> response.payloadAs(Integer.class));
+    // Returns the logged-in user's ID and role.
+    public CompletableFuture<Messages.LoginResponse> login(
+            String username, String password) {
+
+        return request(
+                Messages.LOGIN,
+                new Messages.LoginRequest(username, password)
+        ).thenApply(response ->
+                response.payloadAs(Messages.LoginResponse.class));
     }
 
     public CompletableFuture<Void> logout() {
-        return request(Messages.LOGOUT, null).thenApply(response -> null);
+
+        return request(Messages.LOGOUT, null)
+                .thenApply(response -> null);
     }
 
-    // ------------------------------------------------------------------
-    // Reservation (used by ReservationClientController)
-    // ------------------------------------------------------------------
+    // ------------------------------------------------
+    // Reservation
+    // ------------------------------------------------
 
     @SuppressWarnings("unchecked")
     public CompletableFuture<List<Integer>> getAvailableResources() {
+
         return request(Messages.GET_AVAILABLE_RESOURCES, null)
-                .thenApply(response -> (List<Integer>) response.payloadAs(ArrayList.class));
+                .thenApply(response ->
+                        (List<Integer>) response.payloadAs(ArrayList.class));
     }
 
-    // true = reserved, false = conflict. Fits ReservationClientController.connect(...).
-    public CompletableFuture<Boolean> reservePackage(int taskId, List<Integer> resourceIds) {
-        return sendRequest(Messages.RESERVE_PACKAGE,
-                        new Messages.ReserveRequest(taskId, resourceIds))
-                .thenApply(response -> {
-                    if (response.isOk()) {
-                        return true;
-                    }
-                    if (response.getStatus() == ResponseStatus.CONFLICT) {
-                        return false;
-                    }
-                    throw rejected(response);
-                });
+    public CompletableFuture<Boolean> reservePackage(
+            int taskId, List<Integer> resourceIds) {
+
+        return sendRequest(
+                Messages.RESERVE_PACKAGE,
+                new Messages.ReserveRequest(taskId, resourceIds)
+        ).thenApply(response -> {
+
+            if (response.isOk()) {
+                return true;
+            }
+
+            if (response.getStatus() == ResponseStatus.CONFLICT) {
+                return false;
+            }
+
+            throw rejected(response);
+        });
     }
 
-    // ------------------------------------------------------------------
+    // ------------------------------------------------
     // Task completion and cancellation
-    // ------------------------------------------------------------------
+    // ------------------------------------------------
 
     public CompletableFuture<Void> completeTask(int taskId) {
-        return request(Messages.COMPLETE_TASK, taskId).thenApply(response -> null);
+
+        return request(Messages.COMPLETE_TASK, taskId)
+                .thenApply(response -> null);
     }
 
-    // How many tasks a cancellation would affect.
     public CompletableFuture<Integer> countCancellation(int taskId) {
+
         return request(Messages.COUNT_CANCELLATION, taskId)
-                .thenApply(response -> response.payloadAs(Integer.class));
+                .thenApply(response ->
+                        response.payloadAs(Integer.class));
     }
 
-    // How many tasks were actually cancelled.
     public CompletableFuture<Integer> cancelTask(int taskId) {
+
         return request(Messages.CANCEL_TASK, taskId)
-                .thenApply(response -> response.payloadAs(Integer.class));
+                .thenApply(response ->
+                        response.payloadAs(Integer.class));
     }
 
-    // ------------------------------------------------------------------
+    // ------------------------------------------------
     // Audit log
-    // ------------------------------------------------------------------
+    // ------------------------------------------------
 
     @SuppressWarnings("unchecked")
-    public CompletableFuture<List<AuditLogEntry>> getAuditLog(int limit) {
+    public CompletableFuture<List<AuditLogEntry>> getAuditLog(
+            int limit) {
+
         return request(Messages.GET_AUDIT_LOG, limit)
-                .thenApply(response -> (List<AuditLogEntry>) response.payloadAs(ArrayList.class));
+                .thenApply(response ->
+                        (List<AuditLogEntry>)
+                                response.payloadAs(ArrayList.class));
     }
 
-    // ------------------------------------------------------------------
-    // Live updates pushed by the server (Observer)
-    // ------------------------------------------------------------------
+    // ------------------------------------------------
+    // Live updates (Observer)
+    // ------------------------------------------------
 
     public void onTasksUpdated(Runnable listener) {
-        onPush(Messages.TASKS_UPDATED, envelope -> listener.run());
+
+        onPush(Messages.TASKS_UPDATED,
+                envelope -> listener.run());
     }
 
     public void onResourcesUpdated(Runnable listener) {
-        onPush(Messages.RESOURCES_UPDATED, envelope -> listener.run());
+
+        onPush(Messages.RESOURCES_UPDATED,
+                envelope -> listener.run());
     }
 
-    // ------------------------------------------------------------------
-    // Helpers
-    // ------------------------------------------------------------------
+    // ------------------------------------------------
+    // Resource management
+    // ------------------------------------------------
 
-    // Sends a request; a non-OK answer becomes a failed future.
-    private CompletableFuture<MessageEnvelope> request(Messages action, Serializable payload) {
+    public CompletableFuture<Void> updateStatus(
+            int id, ResourceStatus status) {
+
+        return request(
+                Messages.UPDATE_RESOURCE_STATUS,
+                new Messages.UpdateStatusRequest(id, status)
+        ).thenApply(response -> null);
+    }
+
+    public CompletableFuture<Void> moveEquipment(
+            int id, int stationId) {
+
+        return request(
+                Messages.MOVE_EQUIPMENT,
+                new Messages.MoveEquipmentRequest(id, stationId)
+        ).thenApply(response -> null);
+    }
+
+    public CompletableFuture<Void> startShift(
+            int id, boolean available) {
+
+        return request(
+                Messages.START_SHIFT,
+                new Messages.StartShiftRequest(id, available)
+        ).thenApply(response -> null);
+    }
+
+    public CompletableFuture<Void> reportFailure(int id) {
+
+        return request(Messages.REPORT_FAILURE, id)
+                .thenApply(response -> null);
+    }
+
+    public CompletableFuture<List<Equipment>> getAllEquipment() {
+
+        return request(Messages.GET_ALL_EQUIPMENT, null)
+                .thenApply(response -> {
+
+                    List<?> payload =
+                            response.payloadAs(ArrayList.class);
+
+                    return payload.stream()
+                            .map(Equipment.class::cast)
+                            .toList();
+                });
+    }
+
+    public CompletableFuture<Void> updateEquipment(
+            int id,
+            ResourceStatus status,
+            int stationId,
+            int expectedVersion) {
+
+        return request(
+                Messages.UPDATE_EQUIPMENT,
+                new Messages.UpdateEquipmentRequest(
+                        id,
+                        status,
+                        stationId,
+                        expectedVersion
+                )
+        ).thenApply(response -> null);
+    }
+
+    // ------------------------------------------------
+    // Event management
+    // ------------------------------------------------
+
+    public CompletableFuture<Integer> openEvent(
+            String name, EventType type, String location) {
+
+        return request(
+                Messages.OPEN_EVENT,
+                new Messages.OpenEventRequest(name, type, location)
+        ).thenApply(response ->
+                response.payloadAs(Integer.class));
+    }
+
+    public CompletableFuture<Void> cancelEvent(int eventId) {
+
+        return request(Messages.CANCEL_EVENT, eventId)
+                .thenApply(response -> null);
+    }
+
+    public CompletableFuture<Boolean> closeEvent(int eventId) {
+
+        return request(Messages.CLOSE_EVENT, eventId)
+                .thenApply(response ->
+                        response.payloadAs(Boolean.class));
+    }
+
+    public CompletableFuture<String> getEventStatus(int eventId) {
+
+        return request(Messages.GET_EVENT_STATUS, eventId)
+                .thenApply(response ->
+                        response.payloadAs(String.class));
+    }
+
+    // ------------------------------------------------
+    // Helpers
+    // ------------------------------------------------
+
+    private CompletableFuture<MessageEnvelope> request(
+            Messages action, Serializable payload) {
+
         return sendRequest(action, payload)
                 .thenApply(response -> {
+
                     if (!response.isOk()) {
                         throw rejected(response);
                     }
+
                     return response;
                 });
     }
 
-    private static ServerRejectedException rejected(MessageEnvelope response) {
-        return new ServerRejectedException(response.getStatus(), response.getErrorMessage());
+    private static ServerRejectedException rejected(
+            MessageEnvelope response) {
+
+        return new ServerRejectedException(
+                response.getStatus(),
+                response.getErrorMessage()
+        );
     }
 }

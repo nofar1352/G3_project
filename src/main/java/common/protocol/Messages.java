@@ -1,55 +1,123 @@
 package common.protocol;
 
+import common.entity.ResourceStatus;
+import common.entity.UserRole;
+import common.entity.EventType;
+
 import java.io.Serializable;
 import java.util.List;
 
 /**
- * Shared client-server protocol for CrisisSync over braude-ocsf-plus.
+ * Shared client-server protocol for CrisisSync
+ * over braude-ocsf-plus.
  *
- * Every message is a MessageEnvelope whose action is one of these constants.
- * The logged-in user's id is NOT sent inside requests: the server keeps it on
- * the connection after LOGIN, so a client cannot pretend to be another user.
- *
- * Payload per action is written next to each constant (request -> OK response).
+ * The logged-in user's ID is stored on the server
+ * connection after LOGIN.
  */
 public enum Messages {
 
     // ---- Session ----
-    LOGIN,                      // LoginRequest -> Integer userId
-    LOGOUT,                     // null -> null
 
-    // ---- Reservation (Dispatcher) ----
-    GET_AVAILABLE_RESOURCES,    // null -> ArrayList<Integer> resource ids
-    RESERVE_PACKAGE,            // ReserveRequest -> Boolean
-    ALLOCATE_PACKAGE,           // AllocateRequest -> Boolean
+    LOGIN,
+    LOGOUT,
+
+    // ---- Reservation ----
+
+    GET_AVAILABLE_RESOURCES,
+    RESERVE_PACKAGE,
+    ALLOCATE_PACKAGE,
 
     // ---- Task completion and cancellation ----
-    COMPLETE_TASK,              // Integer taskId -> null   (Field Commander)
-    COUNT_CANCELLATION,         // Integer taskId -> Integer affected tasks (Dispatcher)
-    CANCEL_TASK,                // Integer taskId -> Integer cancelled tasks (Dispatcher)
 
-    // ---- Audit log (Administrator) ----
-    GET_AUDIT_LOG,              // Integer limit -> ArrayList<AuditLogEntry>
+    COMPLETE_TASK,
+    COUNT_CANCELLATION,
+    CANCEL_TASK,
 
-    // ---- Server pushes (no request; sent to all clients) ----
-    TASKS_UPDATED,              // null: tasks changed, clients should refresh
-    RESOURCES_UPDATED;          // null: resources changed, clients should refresh
+    // ---- Audit log ----
 
-    // ---- Request payloads ----
+    GET_AUDIT_LOG,
 
-    public record LoginRequest(String username, String password) implements Serializable {
+    // ---- Server pushes ----
+
+    TASKS_UPDATED,
+    RESOURCES_UPDATED,
+
+    // ---- Resource management ----
+
+    UPDATE_RESOURCE_STATUS,
+    MOVE_EQUIPMENT,
+    START_SHIFT,
+    REPORT_FAILURE,
+    GET_ALL_EQUIPMENT,
+    UPDATE_EQUIPMENT,
+
+    // ---- Event management ----
+
+    OPEN_EVENT,
+    CANCEL_EVENT,
+    CLOSE_EVENT,
+    GET_EVENT_STATUS;
+
+    // ---- Request and response payloads ----
+
+    public record LoginRequest(
+            String username,
+            String password
+    ) implements Serializable {
+
         private static final long serialVersionUID = 1L;
     }
 
-    public record ReserveRequest(int taskId, List<Integer> resourceIds) implements Serializable {
+    public record LoginResponse(
+            int userId,
+            UserRole role
+    ) implements Serializable {}
+
+    public record ReserveRequest(
+            int taskId,
+            List<Integer> resourceIds
+    ) implements Serializable {
+
         private static final long serialVersionUID = 1L;
 
         public ReserveRequest {
-            resourceIds = List.copyOf(resourceIds); // immutable and serializable
+            resourceIds = List.copyOf(resourceIds);
         }
     }
 
-    public record AllocateRequest(int taskId, String criterion) implements Serializable {
+    public record AllocateRequest(
+            int taskId,
+            String criterion
+    ) implements Serializable {
+
         private static final long serialVersionUID = 1L;
     }
+
+    public record UpdateStatusRequest(
+            int id,
+            ResourceStatus status
+    ) implements Serializable {}
+
+    public record MoveEquipmentRequest(
+            int id,
+            int stationId
+    ) implements Serializable {}
+
+    public record StartShiftRequest(
+            int id,
+            boolean available
+    ) implements Serializable {}
+
+    public record OpenEventRequest(
+            String name,
+            EventType type,
+            String location
+    ) implements Serializable {}
+
+    public record UpdateEquipmentRequest(
+            int id,
+            ResourceStatus status,
+            int stationId,
+            int expectedVersion
+    ) implements Serializable {}
 }
