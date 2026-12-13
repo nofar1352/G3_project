@@ -73,7 +73,23 @@ public class CrisisServer extends EnhancedServer {
     // Handler registration
     // ------------------------------------------------------------------
 
+    private final server.control.MonthlyReportScheduler reportScheduler = new server.control.MonthlyReportScheduler();
+
     private void registerHandlers() {
+        registerHandler(Messages.VIEW_UTILIZATION_REPORT, secured((request, client) -> {
+            requireRole(client, UserRole.Administrator);
+            try (Connection db = openConnection()) {
+                return MessageEnvelope.ok(request, new server.control.ReportController(new server.dao.ReportDao(db)).viewUtilization(UserRole.Administrator));
+            }
+        }));
+        registerHandler(Messages.LIST_ACCOUNTS, secured((request, client) -> {
+            requireRole(client, UserRole.Administrator);
+            try (Connection db = openConnection()) {
+                return MessageEnvelope.ok(request, new server.control.AccountController(new server.dao.UserAccountDao(db)).listAccounts(UserRole.Administrator));
+            }
+        }));
+        registerHandler(Messages.GENERATE_SLA_REPORT, secured((request, client) -> handleReport(request, client, true)));
+        registerHandler(Messages.VIEW_SLA_REPORT, secured((request, client) -> handleReport(request, client, false)));
         registerHandler(Messages.LOGIN, this::handleLogin);
         registerHandler(Messages.LOGOUT, this::handleLogout);
 
@@ -113,6 +129,18 @@ public class CrisisServer extends EnhancedServer {
     // ------------------------------------------------------------------
     // Session
     // ------------------------------------------------------------------
+
+    private MessageEnvelope handleReport(MessageEnvelope request, ConnectionToClient client, boolean generate) throws Exception {
+        requireRole(client, UserRole.Administrator);
+        var month = request.payloadAs(java.time.YearMonth.class);
+        if (month == null || !month.isBefore(java.time.YearMonth.now(java.time.ZoneId.of("Asia/Jerusalem"))))
+            return MessageEnvelope.badRequest(request, "Select a completed month");
+        try (Connection db = openConnection()) {
+            var controller = new server.control.ReportController(new server.dao.ReportDao(db));
+            var report = generate ? controller.generateHistoricalReport(UserRole.Administrator, month) : controller.viewReport(UserRole.Administrator, month);
+            return report == null ? MessageEnvelope.notFound(request, "Report not found") : MessageEnvelope.ok(request, report);
+        }
+    }
 
     private MessageEnvelope handleLogin(
             MessageEnvelope request,
@@ -332,12 +360,14 @@ public class CrisisServer extends EnhancedServer {
 
     @Override
     protected void serverStarted() {
+        reportScheduler.start();
         System.out.println("[SERVER] CrisisServer is listening on port " + getPort());
         events.log("Server listening on port " + getPort());
     }
 
     @Override
     protected void serverStopped() {
+        reportScheduler.close();
         System.out.println("[SERVER] CrisisServer stopped listening.");
         events.log("Server stopped");
     }

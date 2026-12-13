@@ -37,6 +37,13 @@ public enum Messages {
 
     GET_AUDIT_LOG,
 
+    // ---- Administration and reports ----
+
+    VIEW_UTILIZATION_REPORT,
+    LIST_ACCOUNTS,
+    GENERATE_SLA_REPORT,
+    VIEW_SLA_REPORT,
+
     // ---- Server pushes ----
 
     TASKS_UPDATED,
@@ -70,6 +77,12 @@ public enum Messages {
 
     public record LoginResponse(
             int userId,
+            UserRole role
+    ) implements Serializable {}
+
+    public record AccountSummary(
+            int id,
+            String username,
             UserRole role
     ) implements Serializable {}
 
