@@ -24,5 +24,81 @@ public class ReservationController {
         }catch(RuntimeException e){try{tasks.rollback(tx);}catch(RuntimeException rollback){e.addSuppressed(rollback);}throw e;}
         broadcast.run();return true;
     }
+    public boolean replaceResource(int userId,
+                                   int taskId,
+                                   int failedResourceId,
+                                   int replacementId) {
+
+        if (!dispatcherAuthorized.test(userId)
+                || taskId <= 0
+                || failedResourceId <= 0
+                || replacementId <= 0
+                || failedResourceId == replacementId) {
+
+            return false;
+        }
+
+        Connection tx = tasks.begin();
+
+        try {
+
+            Task task = tasks.lockTask(tx, taskId);
+
+            if (task == null
+                    || task.getStatus() != TaskStatus.Active) {
+
+                tasks.rollback(tx);
+                return false;
+            }
+
+            if (!resources.replaceResource(
+                    tx,
+                    taskId,
+                    failedResourceId,
+                    replacementId)) {
+
+                tasks.rollback(tx);
+                return false;
+            }
+
+            AuditController auditController =
+                    new AuditController(
+                            new AuditLogDao(tx),
+                            user -> false
+                    );
+
+            auditController.record(
+                    tx,
+                    userId,
+                    AuditController.REPLACE_RESOURCE,
+                    AuditController.TASK,
+                    taskId
+            );
+
+            auditController.record(
+                    tx,
+                    userId,
+                    AuditController.REPLACE_RESOURCE,
+                    AuditController.RESOURCE,
+                    replacementId
+            );
+
+            tasks.commit(tx);
+
+        } catch (RuntimeException e) {
+
+            try {
+                tasks.rollback(tx);
+            } catch (RuntimeException rollbackError) {
+                e.addSuppressed(rollbackError);
+            }
+
+            throw e;
+        }
+
+        broadcast.run();
+
+        return true;
+    }
     public boolean validatePackage(Task task,List<Resource> resources){return task!=null&&task.getResourcePackage()!=null&&task.getResourcePackage().matches(resources);}
 }

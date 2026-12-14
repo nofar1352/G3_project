@@ -186,6 +186,13 @@ public class ResourceDao {
             q.setInt(1, taskId);
             q.executeUpdate();
 
+            try (PreparedStatement pending = tx.prepareStatement(
+                    "DELETE FROM pending_replacements WHERE taskId=?")) {
+
+                pending.setInt(1, taskId);
+                pending.executeUpdate();
+            }
+
         } catch (SQLException e) {
             throw new IllegalStateException(e);
         }
@@ -340,7 +347,6 @@ public class ResourceDao {
         }
     }
 
-
     // NEW: Atomic equipment update with optimistic locking.
     public boolean updateEquipment(
             int id,
@@ -397,15 +403,67 @@ public class ResourceDao {
             throw new IllegalStateException(e);
         }
     }
+
+    public Integer findAssignedTaskId(Connection tx, int resourceId) {
+
+        String sql = """
+            SELECT taskId
+            FROM task_resources
+            WHERE resourceId = ?
+            """;
+
+        try (PreparedStatement p = tx.prepareStatement(sql)) {
+
+            p.setInt(1, resourceId);
+
+            try (ResultSet r = p.executeQuery()) {
+
+                return r.next() ? r.getInt("taskId") : null;
+            }
+
+        } catch (SQLException e) {
+
+            throw new IllegalStateException(e);
+        }
+    }
+
+    public Integer lockAssignedTaskId(Connection tx, int resourceId) {
+
+        String sql = """
+            SELECT taskId
+            FROM task_resources
+            WHERE resourceId = ?
+            FOR UPDATE
+            """;
+
+        try (PreparedStatement p = tx.prepareStatement(sql)) {
+
+            p.setInt(1, resourceId);
+
+            try (ResultSet r = p.executeQuery()) {
+
+                return r.next() ? r.getInt("taskId") : null;
+            }
+
+        } catch (SQLException e) {
+
+            throw new IllegalStateException(e);
+        }
+    }
+
     public void reportFailure(Connection tx, int id) {
 
         List<Resource> locked =
                 lockResources(tx, List.of(id));
 
-        if (locked.isEmpty()) {
+        if (locked.isEmpty()
+                || !(locked.get(0) instanceof Equipment)) {
+
             throw new IllegalStateException(
-                    "Resource not found: " + id);
+                    "Equipment not found: " + id);
         }
+
+        savePendingReplacement(tx, id);
 
         try (
                 PreparedStatement usage = tx.prepareStatement(
@@ -458,6 +516,135 @@ public class ResourceDao {
             throw new IllegalStateException(e);
         }
     }
+
+    public void savePendingReplacement(
+            Connection tx, int failedResourceId) {
+
+        String sql = """
+                INSERT INTO pending_replacements
+                    (taskId, failedResourceId)
+                SELECT tr.taskId, tr.resourceId
+                FROM task_resources tr
+                JOIN tasks t ON t.id = tr.taskId
+                WHERE tr.resourceId = ?
+                AND t.status = 'Active'
+                ON DUPLICATE KEY UPDATE
+                    reportedAt = pending_replacements.reportedAt
+                """;
+
+        try (PreparedStatement p = tx.prepareStatement(sql)) {
+
+            p.setInt(1, failedResourceId);
+            p.executeUpdate();
+
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    public boolean hasPendingReplacement(
+            Connection tx,
+            int taskId,
+            int failedResourceId) {
+
+        String sql =
+                "SELECT taskId FROM pending_replacements "
+                        + "WHERE taskId=? AND failedResourceId=? "
+                        + "FOR UPDATE";
+
+        try (PreparedStatement p = tx.prepareStatement(sql)) {
+
+            p.setInt(1, taskId);
+            p.setInt(2, failedResourceId);
+
+            try (ResultSet r = p.executeQuery()) {
+                return r.next();
+            }
+
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    public void removePendingReplacement(
+            Connection tx,
+            int taskId,
+            int failedResourceId) {
+
+        String sql =
+                "DELETE FROM pending_replacements "
+                        + "WHERE taskId=? AND failedResourceId=?";
+
+        try (PreparedStatement p = tx.prepareStatement(sql)) {
+
+            p.setInt(1, taskId);
+            p.setInt(2, failedResourceId);
+
+            if (p.executeUpdate() != 1) {
+                throw new IllegalStateException(
+                        "Pending replacement not found");
+            }
+
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    // The caller must lock and validate the active task in the same transaction.
+    public boolean replaceResource(
+            Connection tx,
+            int taskId,
+            int failedResourceId,
+            int replacementId) {
+
+        if (taskId <= 0
+                || failedResourceId <= 0
+                || replacementId <= 0
+                || failedResourceId == replacementId) {
+
+            return false;
+        }
+
+        List<Resource> locked = lockResources(
+                tx,
+                List.of(failedResourceId, replacementId));
+
+        Equipment failed = null;
+        Equipment replacement = null;
+
+        for (Resource resource : locked) {
+
+            if (resource instanceof Equipment equipment) {
+
+                if (equipment.getId() == failedResourceId) {
+                    failed = equipment;
+                }
+
+                if (equipment.getId() == replacementId) {
+                    replacement = equipment;
+                }
+            }
+        }
+
+        if (failed == null
+                || replacement == null
+                || failed.getEquipmentType()
+                != replacement.getEquipmentType()
+                || !replacement.isAvailable()
+                || !hasPendingReplacement(
+                tx, taskId, failedResourceId)) {
+
+            return false;
+        }
+
+        reserveAll(tx, taskId, List.of(replacementId));
+
+        removePendingReplacement(
+                tx, taskId, failedResourceId);
+
+        return true;
+    }
+
     public Connection getConnection() {
         return connection;
     }

@@ -3,11 +3,10 @@ package client.control;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.*;
-import client.boundary.DispatcherView;
 
 public class ReservationClientController {
 
-    private final DispatcherView view;
+    private final DispatcherDisplay view;
 
     private BiFunction<Integer, List<Integer>,
             CompletableFuture<Boolean>> reserveRequest;
@@ -18,7 +17,7 @@ public class ReservationClientController {
     private Supplier<CompletableFuture<List<Integer>>>
             availabilityRequest;
 
-    public ReservationClientController(DispatcherView view) {
+    public ReservationClientController(DispatcherDisplay view) {
         this.view = Objects.requireNonNull(view);
     }
 
@@ -133,7 +132,6 @@ public class ReservationClientController {
                     if (error != null) {
 
                         Throwable cause = error;
-
                         while (cause instanceof CompletionException
                                 && cause.getCause() != null) {
 
@@ -141,7 +139,6 @@ public class ReservationClientController {
                         }
 
                         String message = cause.getMessage();
-
                         view.showError(
                                 message == null || message.isBlank()
                                         ? "Request failed"
@@ -163,7 +160,6 @@ public class ReservationClientController {
     public void handleConflict(String message) {
 
         view.showConflict(message);
-
         refreshAvailability();
     }
 

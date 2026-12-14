@@ -22,6 +22,7 @@ public class AuditController {
     public static final String CANCEL = "CANCEL";
     public static final String PROMOTE_READY = "PROMOTE_READY";
     public static final String REPORT_FAILURE = "REPORT_FAILURE";
+    public static final String REPLACE_RESOURCE = "REPLACE_RESOURCE";
 
     // Entity types written to the audit log.
     public static final String TASK = "Task";

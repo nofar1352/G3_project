@@ -25,6 +25,49 @@ public class TaskDao {
         );
     }
 
+    public Task findById(int taskId) {
+
+        try (PreparedStatement p = connection.prepareStatement(
+                "SELECT * FROM tasks WHERE id=?")) {
+
+            p.setInt(1, taskId);
+
+            Task task;
+
+            try (ResultSet r = p.executeQuery()) {
+                if (!r.next()) return null;
+                task = read(r);
+            }
+
+            try (PreparedStatement q = connection.prepareStatement(
+                    "SELECT j.requirement FROM resource_packages p " +
+                            "JOIN JSON_TABLE(p.requirements, '$[*]' " +
+                            "COLUMNS(requirement VARCHAR(100) PATH '$')) j " +
+                            "WHERE p.taskId=?")) {
+
+                q.setInt(1, taskId);
+
+                List<String> requirements = new ArrayList<>();
+
+                try (ResultSet r = q.executeQuery()) {
+                    while (r.next()) {
+                        requirements.add(r.getString(1));
+                    }
+                }
+
+                if (!requirements.isEmpty()) {
+                    task.setResourcePackage(
+                            new ResourcePackage(taskId, requirements));
+                }
+            }
+
+            return task;
+
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     public Task lockTask(Connection tx, int taskId) {
 
         try (PreparedStatement p = tx.prepareStatement(
