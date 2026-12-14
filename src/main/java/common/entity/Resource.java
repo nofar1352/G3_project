@@ -1,9 +1,10 @@
 package common.entity;
 
+import java.io.Serializable;
 import java.time.*;
 import java.util.*;
 
-public abstract class Resource {
+public abstract class Resource implements Serializable {
 
     private int id;
     private int currentStationId;

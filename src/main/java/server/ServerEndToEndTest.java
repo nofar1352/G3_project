@@ -39,10 +39,17 @@ public class ServerEndToEndTest {
             // ---------- LOGIN ----------
             check(rejectedWith(commanderA.login("commanderA", "wrong"), ResponseStatus.BAD_REQUEST),
                     "LOGIN with a wrong password is rejected");
-            check(get(commanderA.login("commanderA", PASSWORD)) == 101, "commanderA logs in as user 101");
-            check(get(commanderB.login("commanderB", PASSWORD)) == 102, "commanderB logs in as user 102");
-            check(get(dispatcher.login("dispatcher", PASSWORD)) == 2, "dispatcher logs in as user 2");
-            check(get(admin.login("admin", PASSWORD)) == 1, "admin logs in as user 1");
+            check(get(commanderA.login("commanderA", PASSWORD))
+                    .userId() == 101, "commanderA logs in as user 101");
+
+            check(get(commanderB.login("commanderB", PASSWORD))
+                    .userId() == 102, "commanderB logs in as user 102");
+
+            check(get(dispatcher.login("dispatcher", PASSWORD))
+                    .userId() == 2, "dispatcher logs in as user 2");
+
+            check(get(admin.login("admin", PASSWORD))
+                    .userId() == 1, "admin logs in as user 1");
 
             // The dispatcher's screen listens for live updates (Observer).
             CountDownLatch pushed = new CountDownLatch(1);
