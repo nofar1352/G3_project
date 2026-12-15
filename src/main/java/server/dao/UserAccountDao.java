@@ -48,6 +48,7 @@ public class UserAccountDao {
     }
 
     public Integer findCrewMemberId(int userId) {
+
         String sql = """
                 SELECT crewMemberId
                 FROM user_accounts
@@ -55,13 +56,16 @@ public class UserAccountDao {
                 """;
 
         try (PreparedStatement p = db.prepareStatement(sql)) {
+
             p.setInt(1, userId);
 
-            try (ResultSet r = p.executeQuery()) {
-                return r.next()
-                        ? r.getObject("crewMemberId", Integer.class)
+            try (ResultSet rs = p.executeQuery()) {
+
+                return rs.next()
+                        ? rs.getObject("crewMemberId", Integer.class)
                         : null;
             }
+
         } catch (SQLException e) {
             throw new IllegalStateException(e);
         }

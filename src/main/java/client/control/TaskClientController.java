@@ -6,6 +6,7 @@ import client.boundary.FieldCommanderView;
 
 import java.util.Objects;
 import java.util.concurrent.CompletionException;
+import java.math.BigDecimal;
 
 /**
  * Client-side control for the task life-cycle:
@@ -106,5 +107,50 @@ public class TaskClientController {
             return rejected.getMessage();
         }
         return "Connection problem: " + cause.getMessage();
+    }
+
+    public void loadUsageRecords(int taskId) {
+
+        if (taskId <= 0) {
+            commanderView.showCompletionError("Invalid task ID");
+            return;
+        }
+
+        client.getUsageByTask(taskId)
+                .whenComplete((records, error) -> {
+
+                    if (error == null) {
+                        commanderView.showUsageRecords(records);
+                    } else {
+                        commanderView.showCompletionError(
+                                messageOf(error));
+                    }
+                });
+    }
+
+    public void updateUsage(
+            int taskId,
+            int usageId,
+            BigDecimal usageHours,
+            BigDecimal consumableCost) {
+
+        client.updateUsage(
+                taskId,
+                usageId,
+                usageHours,
+                consumableCost
+        ).whenComplete((ignored, error) -> {
+
+            if (error == null) {
+                commanderView.showUsageSuccess(
+                        "Usage data saved successfully");
+
+                loadUsageRecords(taskId);
+
+            } else {
+                commanderView.showCompletionError(
+                        messageOf(error));
+            }
+        });
     }
 }

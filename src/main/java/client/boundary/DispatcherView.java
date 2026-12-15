@@ -305,4 +305,11 @@ public class DispatcherView implements DispatcherDisplay {
     public void showCancellationCount(int count) {
         display("Affected tasks: " + count);
     }
+
+    public void showEquipmentFailure(int taskId, int equipmentId) {
+
+        display("Equipment " + equipmentId
+                + " failed. Replacement required for task "
+                + taskId);
+    }
 }

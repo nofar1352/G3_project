@@ -6,15 +6,20 @@ import common.entity.EventType;
 import javafx.geometry.Insets;
 import javafx.scene.Parent;
 import javafx.scene.control.*;
+import java.util.Map;
+import java.util.LinkedHashMap;
+import java.util.HashSet;
+import java.util.Set;
 import javafx.scene.layout.VBox;
 
 import java.util.Objects;
 
 public class EventStatusView {
 
+    private final TreeView<String> taskTree;
     private final Parent root;
     private final EventClientController controller;
-    private final Label statusLabel;
+    private final TextArea statusLabel;
 
     public EventStatusView(EventClientController controller) {
 
@@ -44,9 +49,15 @@ public class EventStatusView {
         Button cancelButton = new Button("Cancel Event");
         Button closeButton = new Button("Close Event");
 
-        statusLabel = new Label("Waiting for event updates...");
+        statusLabel = new TextArea("Waiting for event updates...");
         statusLabel.setWrapText(true);
+        statusLabel.setEditable(false);
+        statusLabel.setPrefRowCount(15);
+        TreeItem<String> treeRoot = new TreeItem<>("Tasks");
+        treeRoot.setExpanded(true);
 
+        taskTree = new TreeView<>(treeRoot);
+        taskTree.setPrefHeight(250);
         openButton.setOnAction(e -> {
 
             try {
@@ -111,6 +122,43 @@ public class EventStatusView {
         controller.setOnUpdate(this::renderStatus);
         controller.setOnError(this::showError);
 
+        TextField commanderIdField = new TextField();
+        commanderIdField.setPromptText("Field Commander ID");
+
+        Button filterButton = new Button("Filter Events");
+
+        ComboBox<Integer> filteredEvents = new ComboBox<>();
+        filteredEvents.setPromptText("Select event");
+
+        filterButton.setOnAction(e -> {
+            try {
+                int commanderId = Integer.parseInt(
+                        commanderIdField.getText().trim());
+
+                controller.findEventsByCommander(
+                        commanderId,
+                        eventIds -> {
+                            filteredEvents.getItems().setAll(eventIds);
+
+                            if (eventIds.isEmpty()) {
+                                showError("No matching events");
+                            }
+                        });
+
+            } catch (NumberFormatException ex) {
+                showError("Invalid commander ID");
+            }
+        });
+
+        filteredEvents.setOnAction(e -> {
+            Integer eventId = filteredEvents.getValue();
+
+            if (eventId != null) {
+                eventIdField.setText(String.valueOf(eventId));
+                controller.requestStatus(eventId);
+            }
+        });
+
         VBox layout = new VBox(
                 12,
                 title,
@@ -121,12 +169,18 @@ public class EventStatusView {
                 openButton,
                 new Separator(),
                 new Label("Manage Existing Event"),
+                commanderIdField,
+                filterButton,
+                filteredEvents,
                 eventIdField,
                 statusButton,
                 cancelButton,
                 closeButton,
                 new Separator(),
-                statusLabel
+                statusLabel,
+                new Label("Task Tree"),
+                taskTree
+
         );
 
         layout.setPadding(new Insets(20));
@@ -140,16 +194,87 @@ public class EventStatusView {
 
         statusLabel.setText(update);
         statusLabel.setStyle("-fx-text-fill: green;");
-    }
 
+        TreeItem<String> treeRoot = new TreeItem<>("Tasks");
+        treeRoot.setExpanded(true);
+
+        Map<Integer, TreeItem<String>> tasks =
+                new LinkedHashMap<>();
+
+        Set<Integer> dependentTasks = new HashSet<>();
+
+        TreeItem<String> currentTask = null;
+        boolean readingDependencies = false;
+
+        for (String line : update.split("\\R")) {
+
+            line = line.trim();
+
+            if (line.equals("Task dependencies:")) {
+                readingDependencies = true;
+                continue;
+            }
+
+            if (!readingDependencies) {
+
+                if (line.matches("Task \\d+:.*")) {
+
+                    int taskId = Integer.parseInt(
+                            line.substring(5, line.indexOf(':')));
+
+                    currentTask = new TreeItem<>(line);
+                    currentTask.setExpanded(true);
+
+                    tasks.put(taskId, currentTask);
+
+                } else if (currentTask != null
+                        && (line.startsWith("Status:")
+                        || line.startsWith("Resource:")
+                        || line.startsWith("Time exceeded:"))) {
+
+                    currentTask.getChildren().add(
+                            new TreeItem<>(line));
+                }
+
+            } else if (line.matches("Task \\d+ -> Task \\d+")) {
+
+                String[] parts = line.split(" -> ");
+
+                int predecessorId =
+                        Integer.parseInt(parts[0].substring(5));
+
+                int successorId =
+                        Integer.parseInt(parts[1].substring(5));
+
+                if (tasks.containsKey(predecessorId)
+                        && tasks.containsKey(successorId)) {
+
+                    TreeItem<String> predecessor =
+                            tasks.get(predecessorId);
+
+                    TreeItem<String> successor =
+                            tasks.get(successorId);
+
+                    predecessor.getChildren().add(
+                            new TreeItem<>("Successor: "
+                                    + successor.getValue()));
+
+                    dependentTasks.add(successorId);
+                }
+            }
+        }
+
+        treeRoot.getChildren().addAll(tasks.values());
+
+        taskTree.setRoot(treeRoot);
+    }
     private void showError(String error) {
 
         statusLabel.setText(error);
         statusLabel.setStyle("-fx-text-fill: red;");
     }
-
     public Parent getRoot() {
-
         return root;
     }
+
 }

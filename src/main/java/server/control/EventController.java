@@ -176,12 +176,21 @@ public class EventController {
 
     public String getStatus(int eventId) {
 
-        if (eventId <= 0) {
+        return "Event status: " + eventDao.getStatus(eventId)
+                + "\n\nProgress: "
+                + String.format("%.1f", eventDao.getProgress(eventId))
+                + "%\n\nTasks:\n"
+                + eventDao.getTaskDetails(eventId)
+                + "\nTask dependencies:\n"
+                + eventDao.getTaskDependencies(eventId);
+    }
+    public List<Integer> findEventsByCommander(int commanderId) {
 
+        if (commanderId <= 0) {
             throw new IllegalArgumentException(
-                    "Invalid event ID");
+                    "Invalid commander ID");
         }
 
-        return eventDao.getStatus(eventId);
+        return eventDao.findEventsByCommander(commanderId);
     }
 }

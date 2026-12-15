@@ -23,7 +23,8 @@ public class TaskController {
         COMPLETED,
         NOT_FOUND,
         NOT_ACTIVE,
-        NOT_AUTHORIZED
+        NOT_AUTHORIZED,
+        MISSING_USAGE_DATA
     }
 
     private final TaskDao taskDao;
@@ -49,47 +50,54 @@ public class TaskController {
      * Blocked dependent whose predecessors are all Completed -> Ready.
      * Rejection: rollback, nothing changes.
      *
-     * Assumption: a Field Commander's user account id equals their crew member id.
      */
     public CompletionResult completeTask(int userId, int taskId) {
+
         Connection tx = taskDao.begin();
+
         try {
-            // 1. Lock the task row so no one else changes it meanwhile.
             Task task = taskDao.lockTask(tx, taskId);
+
             if (task == null) {
                 taskDao.rollback(tx);
                 return CompletionResult.NOT_FOUND;
             }
+
             if (task.getStatus() != TaskStatus.Active) {
                 taskDao.rollback(tx);
                 return CompletionResult.NOT_ACTIVE;
             }
 
-            // 2. Only the assigned Field Commander may complete it (AT-04).
-            Integer commanderId = taskDao.findAssignedCommanderId(tx, taskId);
-            if (commanderId == null || commanderId != userId) {
+            if (!resourceDao.isAssignedCommander(userId, taskId)) {
                 taskDao.rollback(tx);
                 return CompletionResult.NOT_AUTHORIZED;
             }
 
-            // 3. Complete the task and release its resources (AT-03).
+            if (!resourceDao.hasCompleteUsageData(tx, taskId)) {
+                taskDao.rollback(tx);
+                return CompletionResult.MISSING_USAGE_DATA;
+            }
+
             task.complete();
             taskDao.save(tx, task);
+
             resourceDao.releaseAll(tx, taskId);
-            auditController.record(tx, userId, AuditController.COMPLETE,
+
+            auditController.record(tx, userId,
+                    AuditController.COMPLETE,
                     AuditController.TASK, taskId);
 
-            // 4. Promote dependents that are now unblocked.
             promoteReadyDependents(tx, userId, taskId);
 
             taskDao.commit(tx);
+
         } catch (RuntimeException e) {
             rollbackQuietly(tx, e);
             throw e;
         }
 
-        // 5. Only after commit: tell every connected client to refresh.
         broadcast.run();
+
         return CompletionResult.COMPLETED;
     }
 
