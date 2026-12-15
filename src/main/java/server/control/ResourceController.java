@@ -1,5 +1,6 @@
 package server.control;
 
+import common.entity.CrewMember;
 import common.entity.Equipment;
 import common.entity.ResourceStatus;
 import common.entity.UserRole;
@@ -15,6 +16,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 import java.math.BigDecimal;
 
 public class ResourceController {
@@ -39,7 +41,10 @@ public class ResourceController {
 
         Objects.requireNonNull(status, "Status is required");
 
-        resourceDao.updateStatus(id, status);
+        audited(userId, AuditController.UPDATE_STATUS, id, () -> {
+            resourceDao.updateStatus(id, status);
+            return true;
+        });
     }
 
     public void moveEquipment(int userId, int id,
@@ -50,7 +55,10 @@ public class ResourceController {
                     "Invalid user, equipment or station ID");
         }
 
-        resourceDao.moveEquipment(id, stationId);
+        audited(userId, AuditController.MOVE_EQUIPMENT, id, () -> {
+            resourceDao.moveEquipment(id, stationId);
+            return true;
+        });
     }
 
     public void startShift(int userId, int id,
@@ -73,7 +81,29 @@ public class ResourceController {
                     "You can only update your own availability");
         }
 
-        resourceDao.startShift(id, available);
+        audited(userId, AuditController.UPDATE_SHIFT, id, () -> {
+            resourceDao.startShift(id, available);
+            return true;
+        });
+    }
+
+    public List<CrewMember> getAllCrewMembers() {
+        return resourceDao.findAllCrewMembers();
+    }
+
+    // Exceptional availability (vacation, illness), set by the Logistics Officer for any crew member.
+    // A member who is reserved now finishes the task, and is not offered for new tasks.
+    public void updateCrewAvailability(int userId, int crewMemberId, boolean available) {
+
+        if (userId <= 0 || crewMemberId <= 0) {
+            throw new IllegalArgumentException(
+                    "Invalid user or crew member ID");
+        }
+
+        audited(userId, AuditController.UPDATE_AVAILABILITY, crewMemberId, () -> {
+            resourceDao.startShift(crewMemberId, available);
+            return true;
+        });
     }
 
     // Report failure in a single transaction.
@@ -200,12 +230,9 @@ public class ResourceController {
                     "Invalid equipment update details");
         }
 
-        return resourceDao.updateEquipment(
-                id,
-                status,
-                stationId,
-                expectedVersion
-        );
+        return audited(userId, AuditController.UPDATE_EQUIPMENT, id, () ->
+                resourceDao.updateEquipment(
+                        id, status, stationId, expectedVersion));
     }
 
     public void updateUsage(
@@ -239,6 +266,10 @@ public class ResourceController {
                         usageId,
                         usageHours,
                         consumableCost);
+
+                new AuditController(new AuditLogDao(db), user -> false)
+                        .record(db, userId, AuditController.UPDATE_USAGE,
+                                AuditController.TASK, taskId);
 
                 db.commit();
 
@@ -296,6 +327,35 @@ public class ResourceController {
 
         } catch (SQLException e) {
             throw new IllegalStateException(e);
+        }
+    }
+
+    // Runs one resource change and its audit entry in a single transaction.
+    // change returns false when nothing was updated (conflict): then nothing is saved.
+    private boolean audited(int userId, String action, int resourceId,
+                            BooleanSupplier change) {
+
+        TaskDao transactions = new TaskDao(resourceDao.getConnection());
+        Connection tx = transactions.begin();
+
+        try {
+
+            if (!change.getAsBoolean()) {
+                transactions.rollback(tx);
+                return false;
+            }
+
+            new AuditController(new AuditLogDao(tx), user -> false)
+                    .record(tx, userId, action,
+                            AuditController.RESOURCE, resourceId);
+
+            transactions.commit(tx);
+            return true;
+
+        } catch (RuntimeException e) {
+
+            transactions.rollback(tx);
+            throw e;
         }
     }
 }

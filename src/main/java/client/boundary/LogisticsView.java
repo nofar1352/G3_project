@@ -1,8 +1,7 @@
 package client.boundary;
 
+import client.control.EquipmentRow;
 import client.control.ResourceClientController;
-import common.entity.Equipment;
-import common.entity.ResourceStatus;
 
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
@@ -13,7 +12,6 @@ import javafx.scene.layout.VBox;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 
-import java.time.format.DateTimeFormatter;
 
 public class LogisticsView {
 
@@ -37,70 +35,60 @@ public class LogisticsView {
                 "-fx-font-size: 24px; -fx-font-weight: bold;");
 
         // Equipment table
-        TableView<Equipment> table = new TableView<>();
+        TableView<EquipmentRow> table = new TableView<>();
 
-        TableColumn<Equipment, String> idColumn =
+        TableColumn<EquipmentRow, String> idColumn =
                 new TableColumn<>("ID");
 
         idColumn.setCellValueFactory(data ->
                 new SimpleStringProperty(
-                        String.valueOf(data.getValue().getId())));
+                        String.valueOf(data.getValue().id())));
 
-        TableColumn<Equipment, String> typeColumn =
+        TableColumn<EquipmentRow, String> typeColumn =
                 new TableColumn<>("Equipment Type");
 
         typeColumn.setCellValueFactory(data ->
                 new SimpleStringProperty(
-                        data.getValue().getEquipmentType().name()));
+                        data.getValue().type()));
 
-        TableColumn<Equipment, String> stationColumn =
+        TableColumn<EquipmentRow, String> stationColumn =
                 new TableColumn<>("Station ID");
 
         stationColumn.setCellValueFactory(data ->
                 new SimpleStringProperty(
                         String.valueOf(
-                                data.getValue().getCurrentStationId())));
+                                data.getValue().stationId())));
 
-        TableColumn<Equipment, String> statusColumn =
+        TableColumn<EquipmentRow, String> statusColumn =
                 new TableColumn<>("Status");
 
         statusColumn.setCellValueFactory(data ->
                 new SimpleStringProperty(
-                        data.getValue().getStatus().name()));
+                        data.getValue().status()));
 
-        TableColumn<Equipment, String> hoursColumn =
+        TableColumn<EquipmentRow, String> hoursColumn =
                 new TableColumn<>("Engine Hours");
 
         hoursColumn.setCellValueFactory(data ->
                 new SimpleStringProperty(
                         String.valueOf(
-                                data.getValue().getEngineHours())));
+                                data.getValue().engineHours())));
 
-        TableColumn<Equipment, String> versionColumn =
+        TableColumn<EquipmentRow, String> versionColumn =
                 new TableColumn<>("Version");
 
         versionColumn.setCellValueFactory(data ->
                 new SimpleStringProperty(
                         String.valueOf(
-                                data.getValue().getVersion())));
+                                data.getValue().version())));
 
         // Last status update column
-        TableColumn<Equipment, String> lastUpdateColumn =
+        TableColumn<EquipmentRow, String> lastUpdateColumn =
                 new TableColumn<>("Last Status Update");
 
-        DateTimeFormatter formatter =
-                DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
-
-        lastUpdateColumn.setCellValueFactory(data -> {
-
-            var lastUpdate =
-                    data.getValue().getLastStatusUpdate();
-
-            return new SimpleStringProperty(
-                    lastUpdate == null
-                            ? "-"
-                            : lastUpdate.format(formatter));
-        });
+        lastUpdateColumn.setCellValueFactory(data ->
+                new SimpleStringProperty(
+                        data.getValue().lastUpdate()));
 
         lastUpdateColumn.setPrefWidth(180);
 
@@ -115,14 +103,10 @@ public class LogisticsView {
         );
 
         // Editing controls
-        ComboBox<ResourceStatus> statusBox =
+        ComboBox<String> statusBox =
                 new ComboBox<>();
 
-        statusBox.getItems().addAll(
-                ResourceStatus.Available,
-                ResourceStatus.Reserved,
-                ResourceStatus.OutOfService
-        );
+        statusBox.getItems().addAll(controller.getEditableStatuses());
 
         stationField = new TextField();
         stationField.setPromptText("Station ID");
@@ -148,15 +132,15 @@ public class LogisticsView {
 
                     if (selected != null) {
 
-                        selectedEquipmentId = selected.getId();
+                        selectedEquipmentId = selected.id();
 
-                        expectedVersion = selected.getVersion();
+                        expectedVersion = selected.version();
 
-                        statusBox.setValue(selected.getStatus());
+                        statusBox.setValue(selected.status());
 
                         stationField.setText(
                                 String.valueOf(
-                                        selected.getCurrentStationId()));
+                                        selected.stationId()));
 
                         selectedLabel.setText(
                                 "Equipment ID: " + selectedEquipmentId
@@ -284,9 +268,13 @@ public class LogisticsView {
                 stationField
         );
 
+        Button loadButton = new Button("Load Equipment");
+        loadButton.setOnAction(event -> controller.loadEquipment());
+
         VBox layout = new VBox(
                 15,
                 title,
+                loadButton,
                 table,
                 selectedLabel,
                 statusRow,
@@ -306,7 +294,7 @@ public class LogisticsView {
         controller.loadEquipment();
     }
 
-    public void editEquipment(int id, ResourceStatus status) {
+    public void editEquipment(int id, String status) {
 
         int stationId = Integer.parseInt(
                 stationField.getText().trim());

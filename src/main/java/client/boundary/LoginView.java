@@ -1,15 +1,20 @@
 package client.boundary;
 
+import client.control.AdministrationClientController;
+import client.control.AuditClientController;
 import client.control.ClientSessionController;
 import client.control.EventClientController;
+import client.control.ReportClientController;
 import client.control.ResourceClientController;
-import common.entity.UserRole;
+import client.control.TaskClientController;
+import client.control.TaskPlanningClientController;
 
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.control.*;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 import java.util.concurrent.CompletableFuture;
@@ -164,7 +169,7 @@ public class LoginView {
 
     private void navigateToRoleView() {
 
-        UserRole role = controller.getRole();
+        String role = controller.getRoleName();
 
         if (role == null || root.getScene() == null) {
 
@@ -178,7 +183,7 @@ public class LoginView {
 
         switch (role) {
 
-            case LogisticsOfficer -> {
+            case "LogisticsOfficer" -> {
 
                 ResourceClientController resourceController =
                         new ResourceClientController(controller);
@@ -186,21 +191,23 @@ public class LoginView {
                 LogisticsView view =
                         new LogisticsView(resourceController);
 
-                nextView = view.getRoot();
+                TabPane tabs = new TabPane(
+                        new Tab("Equipment", view.getRoot()),
+                        new Tab("Crew", scrollable(new CrewAvailabilityView(
+                                new ResourceClientController(controller)).getRoot())));
+                tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+                nextView = tabs;
             }
 
-            case Dispatcher -> {
+            case "Dispatcher" -> {
 
                 EventClientController eventController =
                         new EventClientController(controller);
 
-                EventStatusView view =
-                        new EventStatusView(eventController);
-
-                nextView = view.getRoot();
+                nextView = dispatcherScreen(eventController);
             }
 
-            case FieldCrewMember -> {
+            case "FieldCrewMember" -> {
 
                 ResourceClientController resourceController =
                         new ResourceClientController(controller);
@@ -208,19 +215,41 @@ public class LoginView {
                 FieldCrewView view =
                         new FieldCrewView(resourceController);
 
-                nextView = view.getRoot();
+                MyEventsView myEvents = new MyEventsView(new EventClientController(controller));
+                myEvents.setOnSelect(selection -> {
+                    if (selection.resourceId() != null) {
+                        view.selectResource(selection.resourceId());
+                    }
+                });
+
+                nextView = scrollable(new VBox(8, myEvents.getRoot(), view.getRoot()));
             }
 
-            case Administrator, FieldCommander -> {
+            case "FieldCommander" -> {
 
-                statusLabel.setStyle("-fx-text-fill: green;");
+                TaskClientController taskController =
+                        new TaskClientController(controller.getClient());
 
-                statusLabel.setText(
-                        "Login successful as " + role
-                                + ". Screen integration is pending.");
+                FieldCommanderView view =
+                        new FieldCommanderView(taskController);
 
-                return;
+                FailureReportView failures = new FailureReportView(
+                        new ResourceClientController(controller));
+                MyEventsView myEvents = new MyEventsView(new EventClientController(controller));
+                myEvents.setOnSelect(selection -> {
+                    view.selectTask(selection.taskId());
+                    if (selection.resourceId() != null) {
+                        failures.selectResource(selection.resourceId());
+                    }
+                });
+
+                nextView = scrollable(new VBox(8, myEvents.getRoot(), view.getRoot(), failures.getRoot()));
             }
+
+            case "Administrator" -> nextView = new AdministratorView(
+                    new ReportClientController(controller.getClient()),
+                    new AdministrationClientController(controller.getClient()),
+                    new AuditClientController(controller.getClient())).getRoot();
 
             default -> {
 
@@ -232,6 +261,39 @@ public class LoginView {
         }
 
         root.getScene().setRoot(nextView);
+    }
+
+    // Dispatcher: events with all their task actions, and task planning.
+    private Parent dispatcherScreen(EventClientController eventController) {
+
+        DispatcherView taskView = new DispatcherView();
+
+        taskView.getController().connect(controller.getClient());
+
+        new TaskClientController(controller.getClient())
+                .connectDispatcher(taskView);
+
+        Tab events = new Tab("Events", scrollable(
+                new EventStatusView(eventController, taskView).getRoot()));
+
+        Tab planning = new Tab("Task Planning", scrollable(
+                new TaskPlanningView(new TaskPlanningClientController(
+                        controller.getClient())).getRoot()));
+        TabPane tabs = new TabPane(events, planning);
+        tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        VBox.setVgrow(tabs, Priority.ALWAYS);
+        return new VBox(taskView.getFailureAlert(), tabs);
+    }
+
+    // Long screens stay usable in a small window.
+    private static Parent scrollable(Parent content) {
+
+        VBox padded = new VBox(content);
+        padded.setPadding(new Insets(20));
+
+        ScrollPane scroll = new ScrollPane(padded);
+        scroll.setFitToWidth(true);
+        return scroll;
     }
 
     public Parent getRoot() {

@@ -47,6 +47,9 @@ public class RaceConditionTest {
         }
     }
     public static void main(String[] args) throws Exception {
+        // Separate schema, rebuilt on every run: never touches the real CrisisSync database.
+        TaskCompletionTest.resetTestDatabase("test_data_race.sql");
+        System.setProperty("MYSQL_URL", TaskCompletionTest.urlFor(TaskCompletionTest.TEST_DB));
         try (Connection c=connect()) {
             check(count(c,"SELECT COUNT(*) FROM tasks WHERE id IN (1001,1003) AND status='Ready' AND version=0 AND startedAt IS NULL")==2,"Initial tasks ready");
             check(count(c,"SELECT COUNT(*) FROM resources WHERE id IN (1001,1003,1004) AND status='Available' AND version=0")==3,"Initial resources available");

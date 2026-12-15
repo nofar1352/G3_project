@@ -1,31 +1,44 @@
 package server.control;
 
-import common.entity.UserAccount;
-import common.entity.UserRole;
-import com.google.gson.JsonObject;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import common.entity.UserAccount;
+import common.entity.UserRole;
+import server.dao.AuditLogDao;
+import server.dao.ResourceDao;
+import server.dao.UserAccountDao;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.io.Reader;
-import java.io.IOException;
-import java.sql.*;
-import java.util.Objects;
-import java.util.HexFormat;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.HexFormat;
+import java.util.Objects;
 
+/**
+ * Login, role checks, account management and initial data loading.
+ * All SQL is in UserAccountDao and ResourceDao.
+ */
 public class AuthenticationController {
 
     private final Connection connection;
+    private final UserAccountDao userAccountDao;
+    private final ResourceDao resourceDao;
 
     public AuthenticationController(Connection connection) {
 
         this.connection = Objects.requireNonNull(connection);
+        this.userAccountDao = new UserAccountDao(connection);
+        this.resourceDao = new ResourceDao(connection);
     }
 
+    // Returns the account, or null when the username or password is wrong.
     public UserAccount authenticate(String username,
                                     String password) {
 
@@ -35,74 +48,21 @@ public class AuthenticationController {
             return null;
         }
 
-        String sql = """
-                SELECT id, username, passwordHash, role
-                FROM user_accounts
-                WHERE username = ?
-                """;
+        UserAccount user = userAccountDao.findByUsername(username);
 
-        try (PreparedStatement p =
-                     connection.prepareStatement(sql)) {
+        if (user == null || !user.getPasswordHash()
+                .equalsIgnoreCase(sha256(password))) {
 
-            p.setString(1, username);
-
-            try (ResultSet r = p.executeQuery()) {
-
-                if (!r.next()) {
-                    return null;
-                }
-
-                String storedHash =
-                        r.getString("passwordHash");
-
-                if (!storedHash.equalsIgnoreCase(
-                        sha256(password))) {
-
-                    return null;
-                }
-
-                return new UserAccount(
-                        r.getInt("id"),
-                        r.getString("username"),
-                        storedHash,
-                        UserRole.valueOf(r.getString("role"))
-                );
-            }
-
-        } catch (SQLException e) {
-
-            throw new IllegalStateException(e);
+            return null;
         }
+
+        return user;
     }
 
     public boolean authorize(int userId, UserRole role) {
 
-        if (userId <= 0 || role == null) {
-            return false;
-        }
-
-        String sql = """
-                SELECT role
-                FROM user_accounts
-                WHERE id = ?
-                """;
-
-        try (PreparedStatement p =
-                     connection.prepareStatement(sql)) {
-
-            p.setInt(1, userId);
-
-            try (ResultSet r = p.executeQuery()) {
-
-                return r.next()
-                        && role.name().equals(
-                        r.getString("role"));
-            }
-
-        } catch (SQLException e) {
-
-            throw new IllegalStateException(e);
-        }
+        return userId > 0 && role != null
+                && role == userAccountDao.findRole(userId);
     }
 
     public void manageAccount(int userId,
@@ -116,47 +76,14 @@ public class AuthenticationController {
                     "Invalid account details");
         }
 
-        String sql = """
-                UPDATE user_accounts
-                SET username = ?, role = ?
-                WHERE id = ?
-                """;
+        if (!userAccountDao.updateAccount(userId, username, role)) {
 
-        try (PreparedStatement p =
-                     connection.prepareStatement(sql)) {
-
-            p.setString(1, username);
-            p.setString(2, role.name());
-            p.setInt(3, userId);
-
-            if (p.executeUpdate() != 1) {
-
-                throw new IllegalStateException(
-                        "User account not found");
-            }
-
-        } catch (SQLException e) {
-
-            throw new IllegalStateException(e);
+            throw new IllegalStateException(
+                    "User account not found");
         }
     }
 
-    private static String sha256(String password) {
-
-        try {
-
-            byte[] hash = MessageDigest
-                    .getInstance("SHA-256")
-                    .digest(password.getBytes(
-                            StandardCharsets.UTF_8));
-
-            return HexFormat.of().formatHex(hash);
-
-        } catch (NoSuchAlgorithmException e) {
-
-            throw new IllegalStateException(e);
-        }
-    }
+    // Loads users, equipment and crew members from a JSON file: all or nothing.
     public void loadInitialData(int userId, String path) {
 
         if (!authorize(userId, UserRole.Administrator)) {
@@ -168,14 +95,33 @@ public class AuthenticationController {
             throw new IllegalArgumentException("Invalid file path");
         }
 
-        try (Reader reader = Files.newBufferedReader(Path.of(path))) {
+        String json;
+        try {
+            json = Files.readString(Path.of(path));
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot read initial data file", e);
+        }
+        loadInitialDataJson(userId, json);
+    }
 
-            JsonObject data = JsonParser.parseReader(reader)
-                    .getAsJsonObject();
+    // Same, when the file was read on the administrator's computer.
+    public void loadInitialDataJson(int userId, String json) {
 
-            boolean originalAutoCommit = connection.getAutoCommit();
+        if (!authorize(userId, UserRole.Administrator)) {
+            throw new SecurityException(
+                    "Only administrators can load initial data");
+        }
 
-            if (!originalAutoCommit) {
+        JsonObject data;
+        try {
+            data = JsonParser.parseString(json).getAsJsonObject();
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException("The file is not a valid JSON data file", e);
+        }
+
+        try {
+
+            if (!connection.getAutoCommit()) {
                 throw new IllegalStateException(
                         "Another transaction is already active");
             }
@@ -189,6 +135,10 @@ public class AuthenticationController {
                 loadEquipment(data.getAsJsonArray("equipment"));
 
                 loadCrewMembers(data.getAsJsonArray("crewMembers"));
+                linkUsers(data.getAsJsonArray("users"));
+                new AuditController(new AuditLogDao(connection), user -> false)
+                        .record(connection, userId, AuditController.LOAD_INITIAL_DATA,
+                                AuditController.ACCOUNT, userId);
 
                 connection.commit();
 
@@ -197,139 +147,112 @@ public class AuthenticationController {
                 connection.rollback();
 
                 throw new IllegalStateException(
-                        "Initial data loading failed", e);
+                        "Initial data loading failed, nothing was saved: " + rootMessage(e), e);
 
             } finally {
 
-                connection.setAutoCommit(originalAutoCommit);
+                connection.setAutoCommit(true);
             }
 
-        } catch (IOException | SQLException e) {
+        } catch (SQLException e) {
 
             throw new IllegalStateException(
                     "Cannot load initial data", e);
         }
     }
-    private void loadUsers(JsonArray users) throws SQLException {
 
-        String sql = """
-            INSERT INTO user_accounts
-            (id, username, passwordHash, role)
-            VALUES (?, ?, ?, ?)
-            """;
+    private void loadUsers(JsonArray users) {
 
-        try (PreparedStatement p =
-                     connection.prepareStatement(sql)) {
+        for (JsonElement element : users) {
 
-            for (JsonElement element : users) {
+            JsonObject user = element.getAsJsonObject();
 
-                JsonObject user = element.getAsJsonObject();
+            userAccountDao.insert(
+                    user.get("id").getAsInt(),
+                    user.get("username").getAsString(),
+                    sha256(user.get("password").getAsString()),
+                    user.get("role").getAsString());
+        }
+    }
 
-                p.setInt(1, user.get("id").getAsInt());
+    private void loadEquipment(JsonArray equipment) {
 
-                p.setString(2,
-                        user.get("username").getAsString());
+        for (JsonElement element : equipment) {
 
-                p.setString(3,
-                        sha256(user.get("password").getAsString()));
+            JsonObject item = element.getAsJsonObject();
 
-                p.setString(4,
-                        user.get("role").getAsString());
+            insertResource(item);
 
-                p.executeUpdate();
+            resourceDao.insertEquipment(
+                    item.get("id").getAsInt(),
+                    item.get("equipmentType").getAsString(),
+                    item.get("engineHours").getAsDouble(),
+                    item.get("hourlyRate").getAsBigDecimal());
+        }
+    }
+
+    private void loadCrewMembers(JsonArray crewMembers) {
+
+        for (JsonElement element : crewMembers) {
+
+            JsonObject member = element.getAsJsonObject();
+
+            insertResource(member);
+
+            resourceDao.insertCrewMember(
+                    member.get("id").getAsInt(),
+                    member.get("fullName").getAsString(),
+                    member.get("crewRole").getAsString(),
+                    member.get("availability").getAsString(),
+                    member.get("hourlyRate").getAsBigDecimal());
+        }
+    }
+
+    private void insertResource(JsonObject resource) {
+
+        resourceDao.insertResource(
+                resource.get("id").getAsInt(),
+                resource.get("currentStationId").getAsInt(),
+                resource.get("status").getAsString());
+    }
+
+    // Optional "crewMemberId" of a user. Runs after the crew members exist.
+    private void linkUsers(JsonArray users) {
+        for (JsonElement element : users) {
+            JsonObject user = element.getAsJsonObject();
+            if (user.has("crewMemberId")) {
+                userAccountDao.updateDetails(
+                        user.get("id").getAsInt(),
+                        user.get("username").getAsString(),
+                        null,
+                        UserRole.valueOf(user.get("role").getAsString()),
+                        user.get("crewMemberId").getAsInt());
             }
         }
     }
-    private void loadEquipment(JsonArray equipment)
-            throws SQLException {
 
-        String sql = """
-            INSERT INTO equipment
-            (id, equipmentType, engineHours, hourlyRate)
-            VALUES (?, ?, ?, ?)
-            """;
-
-        try (PreparedStatement p =
-                     connection.prepareStatement(sql)) {
-
-            for (JsonElement element : equipment) {
-
-                JsonObject item = element.getAsJsonObject();
-
-                insertResource(item);
-
-                p.setInt(1, item.get("id").getAsInt());
-
-                p.setString(2,
-                        item.get("equipmentType").getAsString());
-
-                p.setDouble(3,
-                        item.get("engineHours").getAsDouble());
-
-                p.setBigDecimal(4,
-                        item.get("hourlyRate").getAsBigDecimal());
-
-                p.executeUpdate();
-            }
+    private static String rootMessage(Throwable error) {
+        Throwable cause = error;
+        while (cause.getCause() != null) {
+            cause = cause.getCause();
         }
+        return cause.getMessage();
     }
-    private void loadCrewMembers(JsonArray crewMembers)
-            throws SQLException {
 
-        String sql = """
-            INSERT INTO crew_members
-            (id, fullName, crewRole, availability, hourlyRate)
-            VALUES (?, ?, ?, ?, ?)
-            """;
+    static String sha256(String password) {
 
-        try (PreparedStatement p =
-                     connection.prepareStatement(sql)) {
+        try {
 
-            for (JsonElement element : crewMembers) {
+            byte[] hash = MessageDigest
+                    .getInstance("SHA-256")
+                    .digest(password.getBytes(
+                            StandardCharsets.UTF_8));
 
-                JsonObject member = element.getAsJsonObject();
+            return HexFormat.of().formatHex(hash);
 
-                insertResource(member);
+        } catch (NoSuchAlgorithmException e) {
 
-                p.setInt(1, member.get("id").getAsInt());
-
-                p.setString(2,
-                        member.get("fullName").getAsString());
-
-                p.setString(3,
-                        member.get("crewRole").getAsString());
-
-                p.setString(4,
-                        member.get("availability").getAsString());
-
-                p.setBigDecimal(5,
-                        member.get("hourlyRate").getAsBigDecimal());
-
-                p.executeUpdate();
-            }
-        }
-    }
-    private void insertResource(JsonObject resource)
-            throws SQLException {
-
-        String sql = """
-            INSERT INTO resources
-            (id, currentStationId, status, version)
-            VALUES (?, ?, ?, 0)
-            """;
-
-        try (PreparedStatement p =
-                     connection.prepareStatement(sql)) {
-
-            p.setInt(1, resource.get("id").getAsInt());
-
-            p.setInt(2,
-                    resource.get("currentStationId").getAsInt());
-
-            p.setString(3,
-                    resource.get("status").getAsString());
-
-            p.executeUpdate();
+            throw new IllegalStateException(e);
         }
     }
 }

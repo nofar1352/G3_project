@@ -8,6 +8,7 @@ import javafx.scene.layout.VBox;
 
 public class FieldCrewView {
 
+    private final TextField resourceField = new TextField();
     private Parent root;
     private final ResourceClientController controller;
 
@@ -20,8 +21,7 @@ public class FieldCrewView {
         title.setStyle(
                 "-fx-font-size: 24px; -fx-font-weight: bold;");
 
-        TextField resourceField = new TextField();
-        resourceField.setPromptText("Enter resource ID");
+        resourceField.setPromptText("Enter resource ID (or click it in the task tree)");
 
         Button reportButton = new Button("Report Failure");
 
@@ -103,6 +103,11 @@ public class FieldCrewView {
 
     public void reportFailure(int id) {
         controller.reportFailure(id);
+    }
+
+    // The resource clicked in the task tree.
+    public void selectResource(int resourceId) {
+        resourceField.setText(String.valueOf(resourceId));
     }
 
     public Parent getRoot() {

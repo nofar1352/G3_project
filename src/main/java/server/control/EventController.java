@@ -5,11 +5,13 @@ import common.entity.EventStatus;
 import common.entity.EventType;
 import common.entity.Task;
 import common.entity.TaskStatus;
+import common.entity.UserRole;
 
 import server.dao.EventDao;
 import server.dao.TaskDao;
 import server.dao.ResourceDao;
 import server.dao.AuditLogDao;
+import server.dao.UserAccountDao;
 
 import java.sql.Connection;
 import java.time.LocalDateTime;
@@ -25,6 +27,7 @@ public class EventController {
     // NEW
     private final ResourceDao resourceDao;
     private final AuditController auditController;
+    private final UserAccountDao userAccountDao;
 
     public EventController(Connection connection) {
 
@@ -32,6 +35,7 @@ public class EventController {
 
         this.eventDao = new EventDao(connection);
         this.taskDao = new TaskDao(connection);
+        this.userAccountDao = new UserAccountDao(connection);
 
         this.settlementController =
                 new SettlementController(eventDao);
@@ -47,6 +51,23 @@ public class EventController {
 
     public Event openEvent(int userId, String name,
                            EventType type, String location) {
+
+        return openEvent(userId, name, type, location, null, null);
+    }
+
+    // Coordinates are optional, but allocation by distance needs them.
+    public Event openEvent(int userId, String name,
+                           EventType type, String location,
+                           Double latitude, Double longitude) {
+
+        if ((latitude == null) != (longitude == null)
+                || latitude != null && !(Math.abs(latitude) <= 90
+                && Math.abs(longitude) <= 180)) {
+
+            throw new IllegalArgumentException(
+                    "Enter both a valid latitude and longitude, or neither");
+        }
+
 
         if (userId <= 0 || name == null || name.isBlank()
                 || type == null || location == null
@@ -67,7 +88,29 @@ public class EventController {
                 EventStatus.Open
         );
 
-        return eventDao.insert(event);
+        Connection tx = taskDao.begin();
+
+        try {
+
+            Event opened = eventDao.insert(event);
+
+            if (latitude != null) {
+                eventDao.saveCoordinates(
+                        opened.getId(), latitude, longitude);
+            }
+
+            auditController.record(tx, userId,
+                    AuditController.OPEN,
+                    AuditController.EVENT, opened.getId());
+
+            taskDao.commit(tx);
+            return opened;
+
+        } catch (RuntimeException e) {
+
+            taskDao.rollback(tx);
+            throw e;
+        }
     }
 
     public void cancelEvent(int userId, int eventId) {
@@ -127,6 +170,10 @@ public class EventController {
 
             eventDao.save(event);
 
+            auditController.record(tx, userId,
+                    AuditController.CANCEL,
+                    AuditController.EVENT, eventId);
+
             taskDao.commit(tx);
 
         } catch (RuntimeException e) {
@@ -163,6 +210,14 @@ public class EventController {
 
             eventDao.save(event);
 
+            auditController.record(tx, userId,
+                    AuditController.SETTLE,
+                    AuditController.EVENT, eventId);
+
+            auditController.record(tx, userId,
+                    AuditController.CLOSE,
+                    AuditController.EVENT, eventId);
+
             taskDao.commit(tx);
 
             return true;
@@ -174,9 +229,32 @@ public class EventController {
         }
     }
 
+    // The Dispatcher and the Administrator see every event.
+    // A Field Commander or crew member sees only events with a task they were assigned to.
+    public String viewStatus(int userId, UserRole role, int eventId) {
+
+        boolean allowed = switch (role) {
+            case Dispatcher, Administrator -> true;
+            case FieldCommander, FieldCrewMember -> {
+                Integer crewMemberId = userAccountDao.findCrewMemberId(userId);
+                yield crewMemberId != null
+                        && findEventsByCrewMember(crewMemberId).contains(eventId);
+            }
+            default -> false;
+        };
+
+        if (!allowed) {
+            throw new SecurityException(
+                    "You are not assigned to event " + eventId);
+        }
+
+        return getStatus(eventId);
+    }
+
     public String getStatus(int eventId) {
 
-        return "Event status: " + eventDao.getStatus(eventId)
+        return eventDao.getDetails(eventId)
+                + "Event status: " + eventDao.getStatus(eventId)
                 + "\n\nProgress: "
                 + String.format("%.1f", eventDao.getProgress(eventId))
                 + "%\n\nTasks:\n"
@@ -192,5 +270,11 @@ public class EventController {
         }
 
         return eventDao.findEventsByCommander(commanderId);
+    }
+
+    // Events in which this crew member was assigned to a task.
+    public List<Integer> findEventsByCrewMember(int crewMemberId) {
+
+        return eventDao.findEventsByCrewMember(crewMemberId);
     }
 }

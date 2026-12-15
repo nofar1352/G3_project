@@ -852,4 +852,62 @@ public class ResourceDao {
         }
     }
 
+    // ------------------------------------------------------------------
+    // Initial data loading (AuthenticationController.loadInitialData)
+    // ------------------------------------------------------------------
+
+    public void insertResource(int id, int stationId, String status) {
+        try (PreparedStatement p = connection.prepareStatement(
+                "INSERT INTO resources (id, currentStationId, status, version) VALUES (?, ?, ?, 0)")) {
+            p.setInt(1, id);
+            p.setInt(2, stationId);
+            p.setString(3, status);
+            p.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    public void insertEquipment(int id, String type, double engineHours, BigDecimal hourlyRate) {
+        try (PreparedStatement p = connection.prepareStatement(
+                "INSERT INTO equipment (id, equipmentType, engineHours, hourlyRate) VALUES (?, ?, ?, ?)")) {
+            p.setInt(1, id);
+            p.setString(2, type);
+            p.setDouble(3, engineHours);
+            p.setBigDecimal(4, hourlyRate);
+            p.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    public void insertCrewMember(int id, String fullName, String crewRole,
+                                 String availability, BigDecimal hourlyRate) {
+        try (PreparedStatement p = connection.prepareStatement(
+                "INSERT INTO crew_members (id, fullName, crewRole, availability, hourlyRate) "
+                        + "VALUES (?, ?, ?, ?, ?)")) {
+            p.setInt(1, id);
+            p.setString(2, fullName);
+            p.setString(3, crewRole);
+            p.setString(4, availability);
+            p.setBigDecimal(5, hourlyRate);
+            p.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    public List<CrewMember> findAllCrewMembers() {
+        try (PreparedStatement p = connection.prepareStatement(
+                SELECT + " WHERE c.id IS NOT NULL ORDER BY r.id");
+             ResultSet r = p.executeQuery()) {
+            List<CrewMember> crew = new ArrayList<>();
+            while (r.next()) {
+                crew.add((CrewMember) read(r));
+            }
+            return crew;
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 }

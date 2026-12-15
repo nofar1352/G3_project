@@ -2,6 +2,7 @@ package server.boundary;
 
 import javafx.geometry.Insets;
 import javafx.scene.Parent;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.ListCell;
@@ -10,6 +11,7 @@ import javafx.scene.layout.VBox;
 import javafx.scene.layout.Priority;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 public class ServerMonitorView {
 
@@ -18,6 +20,9 @@ public class ServerMonitorView {
     private final ListView<String> connectionsList;
     private final TextArea logArea;
     private final Label connectionCount;
+    private final CheckBox rejectSettlement =
+            new CheckBox("Simulate: the external system rejects settlements");
+    private Consumer<Boolean> onRejectSettlement = reject -> { };
 
     public ServerMonitorView() {
 
@@ -67,6 +72,9 @@ public class ServerMonitorView {
             }
         });
 
+        rejectSettlement.setOnAction(e ->
+                onRejectSettlement.accept(rejectSettlement.isSelected()));
+
         Label logTitle = new Label("Server Activity Log");
 
         logArea = new TextArea();
@@ -83,6 +91,7 @@ public class ServerMonitorView {
                 connectionCount,
                 connectionsTitle,
                 connectionsList,
+                rejectSettlement,
                 logTitle,
                 logArea
         );
@@ -112,6 +121,10 @@ public class ServerMonitorView {
         logArea.setText(String.join("\n", logs));
 
         logArea.positionCaret(logArea.getLength());
+    }
+
+    public void setOnRejectSettlement(Consumer<Boolean> action) {
+        onRejectSettlement = action;
     }
 
     public Parent getRoot() {

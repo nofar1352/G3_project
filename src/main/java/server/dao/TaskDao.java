@@ -291,4 +291,89 @@ public class TaskDao {
             throw new IllegalStateException(e);
         }
     }
+
+    // ------------------------------------------------------------------
+    // Task tree planning (TaskPlanningController)
+    // ------------------------------------------------------------------
+
+    // Returns the new task id. The last row is locked, so two dispatchers never get the same id.
+    public int insert(Connection tx, int eventId, String name, Duration estimatedDuration,
+                      TaskStatus status, List<String> requirements) {
+        try (PreparedStatement last = tx.prepareStatement(
+                "SELECT id FROM tasks ORDER BY id DESC LIMIT 1 FOR UPDATE");
+             PreparedStatement task = tx.prepareStatement(
+                     "INSERT INTO tasks (id, eventId, name, estimatedDuration, status) VALUES (?, ?, ?, ?, ?)");
+             PreparedStatement pack = tx.prepareStatement(
+                     "INSERT INTO resource_packages (taskId, requirements) VALUES (?, ?)")) {
+            int taskId;
+            try (ResultSet r = last.executeQuery()) {
+                taskId = r.next() ? r.getInt(1) + 1 : 1;
+            }
+            task.setInt(1, taskId);
+            task.setInt(2, eventId);
+            task.setString(3, name);
+            task.setLong(4, estimatedDuration.getSeconds());
+            task.setString(5, status.name());
+            task.executeUpdate();
+            // Requirements are closed-list names (checked by ResourcePackage), so no escaping is needed.
+            pack.setInt(1, taskId);
+            pack.setString(2, "[\"" + String.join("\",\"", requirements) + "\"]");
+            pack.executeUpdate();
+            return taskId;
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    public void replaceDependencies(Connection tx, int taskId, Collection<Integer> predecessorIds) {
+        try (PreparedStatement delete = tx.prepareStatement(
+                "DELETE FROM task_dependencies WHERE successorTaskId=?");
+             PreparedStatement insert = tx.prepareStatement(
+                     "INSERT INTO task_dependencies (predecessorTaskId, successorTaskId) VALUES (?, ?)")) {
+            delete.setInt(1, taskId);
+            delete.executeUpdate();
+            for (int predecessorId : predecessorIds) {
+                insert.setInt(1, predecessorId);
+                insert.setInt(2, taskId);
+                insert.executeUpdate();
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    // Null if there is no such task.
+    public Integer findEventId(Connection tx, int taskId) {
+        try (PreparedStatement p = tx.prepareStatement("SELECT eventId FROM tasks WHERE id=?")) {
+            p.setInt(1, taskId);
+            try (ResultSet r = p.executeQuery()) {
+                return r.next() ? r.getInt(1) : null;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    // Locks and returns all tasks of an event.
+    public List<Task> findByEvent(Connection tx, int eventId) {
+        return query(tx, "SELECT * FROM tasks WHERE eventId=? ORDER BY id FOR UPDATE", eventId);
+    }
+
+    // FOR UPDATE: reads the latest committed rows, not an old snapshot.
+    public List<TaskDependency> findDependencies(Connection tx, int eventId) {
+        try (PreparedStatement p = tx.prepareStatement(
+                "SELECT d.predecessorTaskId, d.successorTaskId FROM task_dependencies d "
+                        + "JOIN tasks t ON t.id=d.successorTaskId WHERE t.eventId=? FOR UPDATE")) {
+            p.setInt(1, eventId);
+            List<TaskDependency> list = new ArrayList<>();
+            try (ResultSet r = p.executeQuery()) {
+                while (r.next()) {
+                    list.add(new TaskDependency(r.getInt(1), r.getInt(2)));
+                }
+            }
+            return list;
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 }

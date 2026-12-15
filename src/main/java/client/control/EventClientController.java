@@ -1,7 +1,10 @@
 package client.control;
 
 import client.CrisisClient;
+import common.entity.EventStatus;
 import common.entity.EventType;
+import common.protocol.Messages;
+import java.util.Arrays;
 import java.util.List;
 import javafx.application.Platform;
 
@@ -24,13 +27,39 @@ public class EventClientController {
                 Objects.requireNonNull(sessionController);
     }
 
+    // Event types for the screen, which does not use entities.
+    public List<String> getEventTypes() {
+        return Arrays.stream(EventType.values()).map(Enum::name).toList();
+    }
+
+    // Coordinates may be blank, but automatic allocation needs them.
+    public void openEvent(String name, String typeName, String location,
+                          String latitude, String longitude) {
+        openEvent(name,
+                typeName == null ? null : EventType.valueOf(typeName),
+                location,
+                coordinate(latitude),
+                coordinate(longitude));
+    }
+
+    private static Double coordinate(String text) {
+        try {
+            return text.isBlank() ? null : Double.valueOf(text.trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(
+                    "Latitude and longitude must be numbers", e);
+        }
+    }
+
     public void openEvent(String name,
                           EventType type,
-                          String location) {
+                          String location,
+                          Double latitude,
+                          Double longitude) {
 
         CrisisClient client = sessionController.getClient();
 
-        client.openEvent(name, type, location)
+        client.openEvent(name, type, location, latitude, longitude)
                 .thenAccept(eventId ->
                         Platform.runLater(() -> {
 
@@ -151,5 +180,42 @@ public class EventClientController {
                         Platform.runLater(() ->
                                 onResult.accept(eventIds)))
                 .exceptionally(this::handleError);
+    }
+
+    // Events of the logged-in crew member: now, and after every server push.
+    public void subscribeToMyEvents(Consumer<List<Integer>> onResult) {
+
+        CrisisClient client = sessionController.getClient();
+
+        Runnable load = () -> client.getMyEvents()
+                .thenAccept(eventIds ->
+                        Platform.runLater(() ->
+                                onResult.accept(eventIds)))
+                .exceptionally(this::handleError);
+
+        client.onTasksUpdated(load);
+        load.run();
+    }
+
+    // Open events now, and again after every change pushed by the server.
+    public void subscribeToOpenEvents(Consumer<List<EventRow>> onResult) {
+
+        CrisisClient client = sessionController.getClient();
+
+        Runnable load = () -> client.listEvents(new Messages.EventFilter(
+                        null, null, null, EventStatus.Open))
+                .thenAccept(events -> {
+                    List<EventRow> rows = events.stream().map(EventRow::of).toList();
+                    Platform.runLater(() -> onResult.accept(rows));
+                })
+                .exceptionally(this::handleError);
+
+        client.onTasksUpdated(load);
+        load.run();
+    }
+
+    // The event shown now, or -1.
+    public int getCurrentEventId() {
+        return currentEventId;
     }
 }

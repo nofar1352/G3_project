@@ -1,5 +1,7 @@
 package client.control;
 
+import client.CrisisClient;
+
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.*;
@@ -14,11 +16,28 @@ public class ReservationClientController {
     private BiFunction<Integer, String,
             CompletableFuture<Boolean>> allocateRequest;
 
-    private Supplier<CompletableFuture<List<Integer>>>
+    private interface ReplaceRequest {
+        CompletableFuture<Boolean> send(int taskId, int failedId, int replacementId);
+    }
+
+    private ReplaceRequest replaceRequest;
+
+    private Supplier<CompletableFuture<List<String>>>
             availabilityRequest;
 
     public ReservationClientController(DispatcherDisplay view) {
         this.view = Objects.requireNonNull(view);
+    }
+
+    // Connect the screen to the logged-in client, with live availability.
+    public void connect(CrisisClient client) {
+        connect(client::reservePackage, client::allocatePackage);
+        replaceRequest = client::replaceResource;
+        client.onEquipmentFailure(failure ->
+                view.showEquipmentFailure(failure.taskId(), failure.equipmentId()));
+        connectAvailability(client::getAvailableDetails);
+        client.onResourcesUpdated(this::refreshAvailability);
+        refreshAvailability();
     }
 
     // Bind request handlers to the shared OCSF protocol.
@@ -37,7 +56,7 @@ public class ReservationClientController {
 
     // Bind the availability query when the shared protocol is ready.
     public void connectAvailability(
-            Supplier<CompletableFuture<List<Integer>>> request) {
+            Supplier<CompletableFuture<List<String>>> request) {
 
         availabilityRequest = Objects.requireNonNull(request);
     }
@@ -119,6 +138,21 @@ public class ReservationClientController {
         }
 
         send(() -> allocateRequest.apply(taskId, criterion));
+    }
+
+    // Replace equipment that failed during an Active task.
+    public void replace(int taskId, int failedId, int replacementId) {
+
+        if (replaceRequest == null) {
+            view.showError("Server connection not configured");
+            return;
+        }
+
+        send(() -> replaceRequest.send(taskId, failedId, replacementId)
+                .thenApply(ok -> {
+                    view.showReplacementDone();
+                    return ok;
+                }));
     }
 
     // Execute requests asynchronously to avoid blocking the GUI.

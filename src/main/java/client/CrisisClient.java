@@ -3,6 +3,7 @@ package client;
 import common.entity.AuditLogEntry;
 import common.entity.ResourceStatus;
 import common.entity.EventType;
+import common.entity.CrewMember;
 import common.entity.Equipment;
 import java.util.function.Consumer;
 import common.protocol.Messages;
@@ -81,24 +82,108 @@ public class CrisisClient extends EnhancedClient {
                         (List<Integer>) response.payloadAs(ArrayList.class));
     }
 
+    // "301 | Ambulance | Station 1" for each available resource.
+    @SuppressWarnings("unchecked")
+    public CompletableFuture<List<String>> getAvailableDetails() {
+        return request(Messages.GET_AVAILABLE_DETAILS, null)
+                .thenApply(response ->
+                        (List<String>) response.payloadAs(ArrayList.class));
+    }
+
     public CompletableFuture<Boolean> reservePackage(
             int taskId, List<Integer> resourceIds) {
-
         return sendRequest(
                 Messages.RESERVE_PACKAGE,
                 new Messages.ReserveRequest(taskId, resourceIds)
         ).thenApply(response -> {
-
             if (response.isOk()) {
                 return true;
             }
-
             if (response.getStatus() == ResponseStatus.CONFLICT) {
                 return false;
             }
-
             throw rejected(response);
         });
+    }
+
+    // Failed allocation or replacement: the server's explanation is in the exception.
+    public CompletableFuture<Boolean> allocatePackage(
+            int taskId, String criterion) {
+        return request(Messages.ALLOCATE_PACKAGE,
+                new Messages.AllocateRequest(taskId, criterion))
+                .thenApply(response -> true);
+    }
+
+    public CompletableFuture<Boolean> replaceResource(
+            int taskId, int failedResourceId, int replacementId) {
+        return request(Messages.REPLACE_RESOURCE,
+                new Messages.ReplaceRequest(
+                        taskId, failedResourceId, replacementId))
+                .thenApply(response -> true);
+    }
+
+    // ------------------------------------------------
+    // Task tree planning
+    // ------------------------------------------------
+
+    // Returns the new task's ID.
+    public CompletableFuture<Integer> createTask(
+            int eventId, String name, int estimatedMinutes,
+            List<String> requirements, List<Integer> predecessorIds) {
+        return request(Messages.CREATE_TASK,
+                new Messages.CreateTaskRequest(eventId, name,
+                        estimatedMinutes, requirements, predecessorIds))
+                .thenApply(response ->
+                        response.payloadAs(Integer.class));
+    }
+
+    // Returns the task's status after the change.
+    public CompletableFuture<String> changeDependencies(
+            int taskId, List<Integer> predecessorIds) {
+        return request(Messages.CHANGE_DEPENDENCIES,
+                new Messages.DependenciesRequest(taskId, predecessorIds))
+                .thenApply(response ->
+                        response.payloadAs(String.class));
+    }
+
+    // ------------------------------------------------
+    // Administration and history
+    // ------------------------------------------------
+
+    public CompletableFuture<Integer> saveAccount(
+            Messages.AccountRequest account) {
+        return request(Messages.SAVE_ACCOUNT, account)
+                .thenApply(response ->
+                        response.payloadAs(Integer.class));
+    }
+
+    public CompletableFuture<Void> loadInitialData(String json) {
+        return request(Messages.LOAD_INITIAL_DATA, json)
+                .thenApply(response -> null);
+    }
+
+    @SuppressWarnings("unchecked")
+    public CompletableFuture<List<Messages.EventSummary>> listEvents(
+            Messages.EventFilter filter) {
+        return request(Messages.LIST_EVENTS, filter)
+                .thenApply(response ->
+                        (List<Messages.EventSummary>)
+                                response.payloadAs(ArrayList.class));
+    }
+
+    public CompletableFuture<Messages.EventHistory> getEventHistory(
+            int eventId) {
+        return request(Messages.GET_EVENT_HISTORY, eventId)
+                .thenApply(response ->
+                        response.payloadAs(Messages.EventHistory.class));
+    }
+
+    // Events in which the logged-in crew member was assigned to a task.
+    @SuppressWarnings("unchecked")
+    public CompletableFuture<List<Integer>> getMyEvents() {
+        return request(Messages.GET_MY_EVENTS, null)
+                .thenApply(response ->
+                        (List<Integer>) response.payloadAs(ArrayList.class));
     }
 
     // ------------------------------------------------
@@ -143,14 +228,17 @@ public class CrisisClient extends EnhancedClient {
     // Live updates (Observer)
     // ------------------------------------------------
 
-    public CompletableFuture<common.entity.MonthlySlaReport> getSlaReport(java.time.YearMonth month, boolean generate) {
-        return request(generate ? Messages.GENERATE_SLA_REPORT : Messages.VIEW_SLA_REPORT, month)
-                .thenApply(response -> response.payloadAs(common.entity.MonthlySlaReport.class));
+    @SuppressWarnings("unchecked")
+    public CompletableFuture<List<String>> getReportNames() {
+        return request(Messages.LIST_REPORTS, null)
+                .thenApply(response -> (List<String>) response.payloadAs(ArrayList.class));
     }
 
-    public CompletableFuture<common.entity.UtilizationReport> getUtilizationReport() {
-        return request(Messages.VIEW_UTILIZATION_REPORT,null).thenApply(r -> r.payloadAs(common.entity.UtilizationReport.class));
+    public CompletableFuture<common.entity.ReportTable> getReport(String name, java.time.YearMonth month) {
+        return request(Messages.VIEW_REPORT, new Messages.ReportRequest(name, month))
+                .thenApply(response -> response.payloadAs(common.entity.ReportTable.class));
     }
+
     @SuppressWarnings("unchecked")
     public CompletableFuture<List<Messages.AccountSummary>> listAccounts() {
         return request(Messages.LIST_ACCOUNTS,null).thenApply(r -> (List<Messages.AccountSummary>) r.payloadAs(ArrayList.class));
@@ -227,6 +315,21 @@ public class CrisisClient extends EnhancedClient {
                 });
     }
 
+    @SuppressWarnings("unchecked")
+    public CompletableFuture<List<CrewMember>> getAllCrew() {
+        return request(Messages.GET_ALL_CREW, null)
+                .thenApply(response ->
+                        (List<CrewMember>) response.payloadAs(ArrayList.class));
+    }
+
+    // Vacation or illness of any crew member (Logistics Officer).
+    public CompletableFuture<Void> updateCrewAvailability(
+            int crewMemberId, boolean available) {
+        return request(Messages.UPDATE_CREW_AVAILABILITY,
+                new Messages.StartShiftRequest(crewMemberId, available))
+                .thenApply(response -> null);
+    }
+
     public CompletableFuture<Void> updateEquipment(
             int id,
             ResourceStatus status,
@@ -266,11 +369,13 @@ public class CrisisClient extends EnhancedClient {
     // ------------------------------------------------
 
     public CompletableFuture<Integer> openEvent(
-            String name, EventType type, String location) {
+            String name, EventType type, String location,
+            Double latitude, Double longitude) {
 
         return request(
                 Messages.OPEN_EVENT,
-                new Messages.OpenEventRequest(name, type, location)
+                new Messages.OpenEventRequest(
+                        name, type, location, latitude, longitude)
         ).thenApply(response ->
                 response.payloadAs(Integer.class));
     }
