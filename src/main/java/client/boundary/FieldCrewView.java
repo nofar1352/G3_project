@@ -50,7 +50,7 @@ public class FieldCrewView {
         controller.setOnSuccess(() -> {
 
             message.setStyle("-fx-text-fill: green;");
-            message.setText("Failure reported successfully");
+            message.setText("Operation completed successfully");
         });
 
         controller.setOnError(error -> {
@@ -58,10 +58,38 @@ public class FieldCrewView {
             message.setStyle("-fx-text-fill: red;");
             message.setText(error);
         });
+        TextField crewIdField = new TextField();
+        crewIdField.setPromptText("Enter crew member ID");
 
+        CheckBox availableCheckBox = new CheckBox("Available");
+
+        Button shiftButton = new Button("Update Shift Availability");
+
+        shiftButton.setOnAction(event -> {
+            try {
+                int id = Integer.parseInt(
+                        crewIdField.getText().trim());
+
+                if (id <= 0) {
+                    throw new NumberFormatException();
+                }
+
+                controller.startShift(
+                        id, availableCheckBox.isSelected());
+
+            } catch (NumberFormatException e) {
+                message.setStyle("-fx-text-fill: red;");
+                message.setText("Invalid crew member ID");
+            }
+        });
         VBox layout = new VBox(
                 15,
                 title,
+                new Label("Crew Member ID:"),
+                crewIdField,
+                availableCheckBox,
+                shiftButton,
+                new Separator(),
                 new Label("Resource ID:"),
                 resourceField,
                 reportButton,

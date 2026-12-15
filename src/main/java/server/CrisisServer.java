@@ -112,6 +112,9 @@ public class CrisisServer extends EnhancedServer {
         registerHandler(Messages.CLOSE_EVENT, secured(this::handleCloseEvent));
         registerHandler(Messages.GET_EVENT_STATUS, secured(this::handleGetEventStatus));
         registerHandler(Messages.UPDATE_EQUIPMENT, secured(this::handleUpdateEquipment));
+        registerHandler(Messages.UPDATE_USAGE, secured(this::handleUpdateUsage));
+        registerHandler(Messages.GET_EVENTS_BY_COMMANDER, secured(this::handleGetEventsByCommander));
+        registerHandler(Messages.GET_USAGE_BY_TASK, secured(this::handleGetUsageByTask));
     }
 
     // Turns "not logged in" / "wrong role" into a clear BAD_REQUEST answer.
@@ -148,6 +151,7 @@ public class CrisisServer extends EnhancedServer {
 
         Messages.LoginRequest login =
                 request.payloadAs(Messages.LoginRequest.class);
+        getSessionManager().leaveGroup("dispatchers", client);
 
         client.setInfo(USER_ID, null);
         client.setInfo(ROLE, null);
@@ -173,6 +177,10 @@ public class CrisisServer extends EnhancedServer {
             client.setInfo(USER_ID, user.getId());
             client.setInfo(ROLE, user.getRole());
 
+            if (user.getRole() == UserRole.Dispatcher) {
+                getSessionManager().joinGroup("dispatchers", client);
+            }
+
             log(client, "LOGIN " + user.getUsername()
                     + " as " + user.getRole());
             return MessageEnvelope.ok(
@@ -186,10 +194,17 @@ public class CrisisServer extends EnhancedServer {
 
     }
 
-    private MessageEnvelope handleLogout(MessageEnvelope request, ConnectionToClient client) {
+    private MessageEnvelope handleLogout(
+            MessageEnvelope request,
+            ConnectionToClient client) {
+
+        getSessionManager().leaveGroup("dispatchers", client);
+
         log(client, "LOGOUT");
+
         client.setInfo(USER_ID, null);
         client.setInfo(ROLE, null);
+
         return MessageEnvelope.ok(request, null);
     }
 
@@ -241,6 +256,7 @@ public class CrisisServer extends EnhancedServer {
                     taskController(db, client).completeTask(userId, taskId);
             log(client, "COMPLETE task " + taskId + " -> " + result);
             return switch (result) {
+                case MISSING_USAGE_DATA -> MessageEnvelope.badRequest(request, "Complete all usage data before completing the task");
                 case COMPLETED -> MessageEnvelope.ok(request, null);
                 case NOT_FOUND -> MessageEnvelope.notFound(request, "Task " + taskId + " not found");
                 case NOT_ACTIVE -> MessageEnvelope.conflict(request, "Task " + taskId + " is not Active");
@@ -480,8 +496,15 @@ public class CrisisServer extends EnhancedServer {
             MessageEnvelope request,
             ConnectionToClient client) throws Exception {
 
-        int userId = requireRole(
-                client, UserRole.LogisticsOfficer);
+        int userId = requireUser(client);
+
+        // Verify the user's role.
+        if (!hasRole(client, UserRole.FieldCrewMember)
+                && !hasRole(client, UserRole.FieldCommander)) {
+
+            throw new SecurityException(
+                    "Not authorized to update shift availability");
+        }
 
         Messages.StartShiftRequest data =
                 request.payloadAs(
@@ -516,8 +539,15 @@ public class CrisisServer extends EnhancedServer {
             MessageEnvelope request,
             ConnectionToClient client) throws Exception {
 
-        int userId = requireRole(
-                client, UserRole.FieldCrewMember);
+        int userId = requireUser(client);
+
+        // UPDATED: Allow crew members and field commanders.
+        if (!hasRole(client, UserRole.FieldCrewMember)
+                && !hasRole(client, UserRole.FieldCommander)) {
+
+            throw new SecurityException(
+                    "Not authorized to report equipment failure");
+        }
 
         Integer id = request.payloadAs(Integer.class);
 
@@ -526,12 +556,15 @@ public class CrisisServer extends EnhancedServer {
                     request, "Resource ID is required");
         }
 
+        Integer taskId;
+
         try (Connection db = openConnection()) {
 
             ResourceController controller =
                     new ResourceController(new ResourceDao(db));
 
-            controller.reportFailure(userId, id);
+            // UPDATED: Receive the affected task ID.
+            taskId = controller.reportFailure(userId, id);
 
         } catch (IllegalArgumentException | IllegalStateException e) {
 
@@ -545,9 +578,24 @@ public class CrisisServer extends EnhancedServer {
 
         broadcastChanges();
 
+        // UPDATED: Identify tasks requiring replacement equipment.
+        if (taskId != null) {
+
+            getSessionManager().sendToGroup(
+                    "dispatchers",
+                    MessageEnvelope.push(
+                            Messages.EQUIPMENT_FAILURE,
+                            new Messages.EquipmentFailureNotification(
+                                    taskId, id)
+                    )
+            );
+
+            log(client, "REPLACEMENT REQUIRED: Task "
+                    + taskId + ", Equipment " + id);
+        }
+
         return MessageEnvelope.ok(request, null);
     }
-
     private MessageEnvelope handleGetAllEquipment(
             MessageEnvelope request,
             ConnectionToClient client) throws Exception {
@@ -731,6 +779,104 @@ public class CrisisServer extends EnhancedServer {
             return MessageEnvelope.ok(request, null);
 
         } catch (IllegalArgumentException e) {
+
+            return MessageEnvelope.badRequest(
+                    request, e.getMessage());
+        }
+    }
+    private MessageEnvelope handleGetEventsByCommander(
+            MessageEnvelope request,
+            ConnectionToClient client) throws Exception {
+
+        requireRole(client, UserRole.Dispatcher);
+
+        int commanderId = request.payloadAs(Integer.class);
+
+        try (Connection db = openConnection()) {
+
+            EventController controller = new EventController(db);
+
+            List<Integer> eventIds =
+                    controller.findEventsByCommander(commanderId);
+
+            return MessageEnvelope.ok(
+                    request, new ArrayList<>(eventIds));
+
+        } catch (IllegalArgumentException | IllegalStateException e) {
+
+            return MessageEnvelope.badRequest(
+                    request, e.getMessage());
+        }
+    }
+
+    private MessageEnvelope handleUpdateUsage(
+            MessageEnvelope request,
+            ConnectionToClient client) throws Exception {
+
+        int userId = requireRole(client, UserRole.FieldCommander);
+
+        Messages.UpdateUsageRequest data =
+                request.payloadAs(Messages.UpdateUsageRequest.class);
+
+        if (data == null || data.usageHours() == null
+                || data.consumableCost() == null) {
+            return MessageEnvelope.badRequest(
+                    request, "Usage details are required");
+        }
+
+        try (Connection db = openConnection()) {
+
+            ResourceController controller =
+                    new ResourceController(new ResourceDao(db));
+
+            controller.updateUsage(
+                    userId,
+                    data.taskId(),
+                    data.usageId(),
+                    data.usageHours(),
+                    data.consumableCost());
+
+        } catch (IllegalArgumentException | IllegalStateException e) {
+
+            log(client, "UPDATE USAGE FAILED: " + e.getMessage());
+
+            return MessageEnvelope.badRequest(request, e.getMessage());
+        }
+
+        log(client, "UPDATE USAGE " + data.usageId()
+                + " for task " + data.taskId());
+
+        broadcastChanges();
+
+        return MessageEnvelope.ok(request, null);
+    }
+
+    private MessageEnvelope handleGetUsageByTask(
+            MessageEnvelope request,
+            ConnectionToClient client) throws Exception {
+
+        int userId = requireRole(
+                client, UserRole.FieldCommander);
+
+        Integer taskId = request.payloadAs(Integer.class);
+
+        if (taskId == null || taskId <= 0) {
+            return MessageEnvelope.badRequest(
+                    request, "Invalid task ID");
+        }
+
+        try (Connection db = openConnection()) {
+
+            ResourceController controller =
+                    new ResourceController(new ResourceDao(db));
+
+            List<String> records =
+                    controller.findUsageByTask(userId, taskId);
+
+            return MessageEnvelope.ok(
+                    request, new ArrayList<>(records));
+
+        } catch (IllegalArgumentException | IllegalStateException e) {
 
             return MessageEnvelope.badRequest(
                     request, e.getMessage());

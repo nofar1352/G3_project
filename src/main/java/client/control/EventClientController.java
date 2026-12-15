@@ -2,6 +2,7 @@ package client.control;
 
 import client.CrisisClient;
 import common.entity.EventType;
+import java.util.List;
 import javafx.application.Platform;
 
 import java.util.Objects;
@@ -139,5 +140,16 @@ public class EventClientController {
                 onError.accept(cause.getMessage()));
 
         return null;
+    }
+    public void findEventsByCommander(
+            int commanderId,
+            Consumer<List<Integer>> onResult) {
+
+        sessionController.getClient()
+                .getEventsByCommander(commanderId)
+                .thenAccept(eventIds ->
+                        Platform.runLater(() ->
+                                onResult.accept(eventIds)))
+                .exceptionally(this::handleError);
     }
 }

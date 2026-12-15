@@ -5,6 +5,7 @@ import common.entity.*;
 import java.sql.*;
 import java.util.*;
 import java.time.LocalDateTime;
+import java.math.BigDecimal;
 
 public class ResourceDao {
 
@@ -169,12 +170,22 @@ public class ResourceDao {
                         "DELETE FROM task_resources "
                                 + "WHERE taskId=?");
 
-                // FIX: Close the existing usage records.
                 PreparedStatement usage = tx.prepareStatement(
-                        "UPDATE resource_usage "
-                                + "SET endedAt=NOW(6) "
-                                + "WHERE taskId=? "
-                                + "AND endedAt IS NULL")
+                        """
+                        UPDATE resource_usage ru
+                        LEFT JOIN crew_members c
+                            ON c.id = ru.resourceId
+                        SET ru.endedAt = NOW(6),
+                            ru.usageHours = CASE
+                                WHEN c.id IS NOT NULL THEN
+                                    TIMESTAMPDIFF(
+                                        MICROSECOND, ru.startedAt, NOW(6)
+                                    ) / 3600000000.0
+                                ELSE ru.usageHours
+                            END
+                        WHERE ru.taskId = ?
+                        AND ru.endedAt IS NULL
+                        """)
         ) {
 
             p.setInt(1, taskId);
@@ -397,7 +408,7 @@ public class ResourceDao {
             throw new IllegalStateException(e);
         }
     }
-    public void reportFailure(Connection tx, int id) {
+    public Integer reportFailure(Connection tx, int id) {
 
         List<Resource> locked =
                 lockResources(tx, List.of(id));
@@ -405,6 +416,27 @@ public class ResourceDao {
         if (locked.isEmpty()) {
             throw new IllegalStateException(
                     "Resource not found: " + id);
+        }
+
+        if (!(locked.get(0) instanceof Equipment)) {
+            throw new IllegalArgumentException(
+                    "Only equipment failures can be reported");
+        }
+        Integer taskId = null;
+
+        try (PreparedStatement p = tx.prepareStatement(
+                "SELECT taskId FROM task_resources WHERE resourceId=? FOR UPDATE")) {
+
+            p.setInt(1, id);
+
+            try (ResultSet rs = p.executeQuery()) {
+                if (rs.next()) {
+                    taskId = rs.getInt("taskId");
+                }
+            }
+
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
         }
 
         try (
@@ -457,8 +489,197 @@ public class ResourceDao {
         } catch (SQLException e) {
             throw new IllegalStateException(e);
         }
+        return taskId;
     }
+
+    public void updateUsage(
+            int taskId,
+            int usageId,
+            BigDecimal usageHours,
+            BigDecimal consumableCost) {
+
+        Objects.requireNonNull(usageHours);
+        Objects.requireNonNull(consumableCost);
+
+        if (taskId <= 0 || usageId <= 0
+                || usageHours.signum() < 0
+                || consumableCost.signum() < 0) {
+
+            throw new IllegalArgumentException(
+                    "Invalid usage data");
+        }
+
+        String sql = """
+            UPDATE resource_usage ru
+            JOIN tasks t ON t.id = ru.taskId
+            JOIN events ev ON ev.id = t.eventId
+            LEFT JOIN equipment e ON e.id = ru.resourceId
+            SET ru.usageHours = CASE
+                    WHEN e.id IS NOT NULL THEN ?
+                    ELSE ru.usageHours
+                END,
+                ru.consumableCost = ?
+            WHERE ru.id = ?
+            AND ru.taskId = ?
+            AND ev.status = 'Open'
+            AND t.status IN ('Active', 'Cancelled')
+            """;
+
+        try (PreparedStatement p =
+                     connection.prepareStatement(sql)) {
+
+            p.setBigDecimal(1, usageHours);
+            p.setBigDecimal(2, consumableCost);
+            p.setInt(3, usageId);
+            p.setInt(4, taskId);
+
+            if (p.executeUpdate() != 1) {
+
+                throw new IllegalStateException(
+                        "Usage record cannot be updated");
+            }
+
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    public boolean isAssignedCommander(int userId, int taskId) {
+
+        String sql = """
+                SELECT 1
+                FROM tasks t
+                JOIN events ev ON ev.id = t.eventId
+                JOIN user_accounts ua ON ua.id = ?
+                JOIN crew_members c ON c.id = ua.crewMemberId
+                WHERE t.id = ?
+                AND ev.status = 'Open'
+                AND ua.role = 'FieldCommander'
+                AND c.crewRole = 'FieldCommander'
+                AND (
+                    (t.status = 'Active' AND EXISTS (
+                        SELECT 1 FROM task_resources tr
+                        WHERE tr.taskId = t.id
+                        AND tr.resourceId = c.id
+                    ))
+                    OR
+                    (t.status = 'Cancelled' AND EXISTS (
+                        SELECT 1 FROM resource_usage ru
+                        WHERE ru.taskId = t.id
+                        AND ru.resourceId = c.id
+                    ))
+                )
+                FOR UPDATE
+                """;
+
+        try (PreparedStatement p =
+                     connection.prepareStatement(sql)) {
+
+            p.setInt(1, userId);
+            p.setInt(2, taskId);
+
+            try (ResultSet rs = p.executeQuery()) {
+                return rs.next();
+            }
+
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    public List<String> findUsageByTask(int taskId) {
+
+        String sql = """
+            SELECT ru.id, ru.resourceId,
+                   e.equipmentType, c.fullName,
+                   ru.usageHours, ru.consumableCost
+            FROM resource_usage ru
+            LEFT JOIN equipment e
+                ON e.id = ru.resourceId
+            LEFT JOIN crew_members c
+                ON c.id = ru.resourceId
+            WHERE ru.taskId = ?
+            ORDER BY ru.id
+            """;
+
+        List<String> records = new ArrayList<>();
+
+        try (PreparedStatement p =
+                     connection.prepareStatement(sql)) {
+
+            p.setInt(1, taskId);
+
+            try (ResultSet rs = p.executeQuery()) {
+
+                while (rs.next()) {
+
+                    String resourceName =
+                            rs.getString("equipmentType");
+
+                    if (resourceName == null) {
+                        resourceName = rs.getString("fullName");
+                    }
+
+                    records.add(
+                            rs.getInt("id")
+                                    + " | Resource: "
+                                    + rs.getInt("resourceId")
+                                    + " | " + resourceName
+                                    + " | Hours: "
+                                    + rs.getBigDecimal("usageHours")
+                                    + " | Cost: "
+                                    + rs.getBigDecimal("consumableCost")
+                    );
+                }
+            }
+
+            return records;
+
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     public Connection getConnection() {
         return connection;
     }
+
+    public boolean hasCompleteUsageData(Connection tx, int taskId) {
+
+        String sql = """
+            SELECT COUNT(*) AS total,
+                   COALESCE(SUM(CASE WHEN (
+                ru.hourlyRate IS NULL
+                OR ru.hourlyRate < 0
+                OR ru.consumableCost IS NULL
+                OR ru.consumableCost < 0
+                OR (
+                    e.id IS NOT NULL
+                    AND (
+                        ru.usageHours IS NULL
+                        OR ru.usageHours < 0
+                    )
+                )
+            ) THEN 1 ELSE 0 END), 0) AS missing
+            FROM resource_usage ru
+            LEFT JOIN equipment e
+                ON e.id = ru.resourceId
+            WHERE ru.taskId = ?
+            """;
+
+        try (PreparedStatement p = tx.prepareStatement(sql)) {
+
+            p.setInt(1, taskId);
+
+            try (ResultSet rs = p.executeQuery()) {
+                return rs.next()
+                        && rs.getInt("total") > 0
+                        && rs.getInt("missing") == 0;
+            }
+
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
 }

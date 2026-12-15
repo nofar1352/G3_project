@@ -297,5 +297,219 @@ public class EventDao {
             throw new IllegalStateException(e);
         }
     }
+    public String getTaskDetails(int eventId) {
+
+        String sql = """
+            SELECT t.id, t.name, t.status,
+                   t.estimatedDuration,
+                   t.startedAt, t.completedAt,
+                   tr.resourceId,
+                   e.equipmentType,
+                   c.fullName,
+                   c.crewRole
+            FROM tasks t
+            LEFT JOIN task_resources tr
+                ON t.id = tr.taskId
+            LEFT JOIN equipment e
+                ON tr.resourceId = e.id
+            LEFT JOIN crew_members c
+                ON tr.resourceId = c.id
+            WHERE t.eventId = ?
+            ORDER BY t.id, tr.resourceId
+            """;
+
+        StringBuilder details = new StringBuilder();
+
+        try (PreparedStatement p =
+                     connection.prepareStatement(sql)) {
+
+            p.setInt(1, eventId);
+
+            try (ResultSet rs = p.executeQuery()) {
+
+                int previousTaskId = -1;
+
+                while (rs.next()) {
+
+                    int taskId = rs.getInt("id");
+
+                    if (taskId != previousTaskId) {
+
+                        details.append("\nTask ")
+                                .append(taskId)
+                                .append(": ")
+                                .append(rs.getString("name"))
+                                .append("\nStatus: ")
+                                .append(rs.getString("status"))
+                                .append("\n");
+                        long estimatedDuration =
+                                rs.getLong("estimatedDuration");
+
+                        java.sql.Timestamp startedAt =
+                                rs.getTimestamp("startedAt");
+
+                        java.sql.Timestamp completedAt =
+                                rs.getTimestamp("completedAt");
+
+                        if (startedAt != null
+                                && ("Active".equals(rs.getString("status"))
+                                || "Completed".equals(rs.getString("status")))) {
+
+                            java.time.LocalDateTime end = completedAt != null
+                                    ? completedAt.toLocalDateTime()
+                                    : java.time.LocalDateTime.now();
+
+                            long elapsed = java.time.Duration.between(
+                                    startedAt.toLocalDateTime(),
+                                    end
+                            ).getSeconds();
+
+                            if (elapsed > estimatedDuration) {
+
+                                details.append("Time exceeded: ")
+                                        .append(elapsed - estimatedDuration)
+                                        .append(" seconds\n");
+                            }
+                        }
+
+                        previousTaskId = taskId;
+                    }
+
+                    if (rs.getObject("resourceId") != null) {
+
+                        details.append("  Resource: ")
+                                .append(rs.getInt("resourceId"));
+
+                        if (rs.getString("equipmentType") != null) {
+
+                            details.append(" - ")
+                                    .append(rs.getString("equipmentType"));
+
+                        } else if (rs.getString("fullName") != null) {
+
+                            details.append(" - ")
+                                    .append(rs.getString("fullName"))
+                                    .append(" (")
+                                    .append(rs.getString("crewRole"))
+                                    .append(")");
+                        }
+
+                        details.append("\n");
+                    }
+                }
+            }
+
+            return details.toString();
+
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+    public String getTaskDependencies(int eventId) {
+
+        String sql = """
+            SELECT d.predecessorTaskId,
+                   d.successorTaskId
+            FROM task_dependencies d
+            JOIN tasks t
+                ON t.id = d.successorTaskId
+            WHERE t.eventId = ?
+            ORDER BY d.predecessorTaskId,
+                     d.successorTaskId
+            """;
+
+        StringBuilder dependencies = new StringBuilder();
+
+        try (PreparedStatement p =
+                     connection.prepareStatement(sql)) {
+
+            p.setInt(1, eventId);
+
+            try (ResultSet rs = p.executeQuery()) {
+
+                while (rs.next()) {
+
+                    dependencies.append("Task ")
+                            .append(rs.getInt("predecessorTaskId"))
+                            .append(" -> Task ")
+                            .append(rs.getInt("successorTaskId"))
+                            .append("\n");
+                }
+            }
+
+            return dependencies.toString();
+
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+    public double getProgress(int eventId) {
+
+        String sql = """
+            SELECT COUNT(*) AS total,
+                   SUM(CASE WHEN status = 'Completed'
+                       THEN 1 ELSE 0 END) AS completed
+            FROM tasks
+            WHERE eventId = ?
+            """;
+
+        try (PreparedStatement p =
+                     connection.prepareStatement(sql)) {
+
+            p.setInt(1, eventId);
+
+            try (ResultSet rs = p.executeQuery()) {
+
+                if (rs.next()) {
+
+                    int total = rs.getInt("total");
+                    int completed = rs.getInt("completed");
+
+                    return total == 0
+                            ? 0
+                            : completed * 100.0 / total;
+                }
+            }
+
+            return 0;
+
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+    public List<Integer> findEventsByCommander(int commanderId) {
+
+        String sql = """
+            SELECT DISTINCT t.eventId
+            FROM tasks t
+            JOIN task_resources tr
+                ON t.id = tr.taskId
+            JOIN crew_members c
+                ON tr.resourceId = c.id
+            WHERE c.id = ?
+            AND c.crewRole = 'FieldCommander'
+            ORDER BY t.eventId
+            """;
+
+        List<Integer> eventIds = new ArrayList<>();
+
+        try (PreparedStatement p =
+                     connection.prepareStatement(sql)) {
+
+            p.setInt(1, commanderId);
+
+            try (ResultSet rs = p.executeQuery()) {
+
+                while (rs.next()) {
+                    eventIds.add(rs.getInt("eventId"));
+                }
+            }
+
+            return eventIds;
+
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 
 }

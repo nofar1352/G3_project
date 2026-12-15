@@ -4,6 +4,7 @@ import common.entity.AuditLogEntry;
 import common.entity.ResourceStatus;
 import common.entity.EventType;
 import common.entity.Equipment;
+import java.util.function.Consumer;
 import common.protocol.Messages;
 
 import il.ac.braude.ocsfplus.client.EnhancedClient;
@@ -11,6 +12,7 @@ import il.ac.braude.ocsfplus.protocol.MessageEnvelope;
 import il.ac.braude.ocsfplus.protocol.ResponseStatus;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -164,6 +166,15 @@ public class CrisisClient extends EnhancedClient {
         onPush(Messages.RESOURCES_UPDATED,
                 envelope -> listener.run());
     }
+    public void onEquipmentFailure(
+            Consumer<Messages.EquipmentFailureNotification> listener) {
+
+        onPush(Messages.EQUIPMENT_FAILURE,
+                envelope -> listener.accept(
+                        envelope.payloadAs(
+                                Messages.EquipmentFailureNotification.class)
+                ));
+    }
 
     // ------------------------------------------------
     // Resource management
@@ -233,6 +244,23 @@ public class CrisisClient extends EnhancedClient {
         ).thenApply(response -> null);
     }
 
+    public CompletableFuture<Void> updateUsage(
+            int taskId,
+            int usageId,
+            BigDecimal usageHours,
+            BigDecimal consumableCost) {
+
+        return request(
+                Messages.UPDATE_USAGE,
+                new Messages.UpdateUsageRequest(
+                        taskId,
+                        usageId,
+                        usageHours,
+                        consumableCost
+                )
+        ).thenApply(response -> null);
+    }
+
     // ------------------------------------------------
     // Event management
     // ------------------------------------------------
@@ -292,5 +320,25 @@ public class CrisisClient extends EnhancedClient {
                 response.getStatus(),
                 response.getErrorMessage()
         );
+    }
+    @SuppressWarnings("unchecked")
+    public CompletableFuture<List<Integer>> getEventsByCommander(
+            int commanderId) {
+
+        return request(
+                Messages.GET_EVENTS_BY_COMMANDER,
+                commanderId
+        ).thenApply(response ->
+                (List<Integer>) response.payloadAs(ArrayList.class));
+    }
+
+    @SuppressWarnings("unchecked")
+    public CompletableFuture<List<String>> getUsageByTask(
+            int taskId) {
+
+        return request(Messages.GET_USAGE_BY_TASK, taskId)
+                .thenApply(response ->
+                        (List<String>) response.payloadAs(
+                                ArrayList.class));
     }
 }

@@ -10,6 +10,7 @@ import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.math.BigDecimal;
 
 public class ResourceClientController {
 
@@ -164,6 +165,20 @@ public class ResourceClientController {
                 status,
                 stationId,
                 expectedVersion
+        ));
+    }
+
+    public void updateUsage(
+            int taskId,
+            int usageId,
+            BigDecimal usageHours,
+            BigDecimal consumableCost) {
+
+        execute(client -> client.updateUsage(
+                taskId,
+                usageId,
+                usageHours,
+                consumableCost
         ));
     }
 }

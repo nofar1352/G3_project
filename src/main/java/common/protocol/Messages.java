@@ -6,6 +6,7 @@ import common.entity.EventType;
 
 import java.io.Serializable;
 import java.util.List;
+import java.math.BigDecimal;
 
 /**
  * Shared client-server protocol for CrisisSync
@@ -48,6 +49,7 @@ public enum Messages {
 
     TASKS_UPDATED,
     RESOURCES_UPDATED,
+    EQUIPMENT_FAILURE,
 
     // ---- Resource management ----
 
@@ -57,12 +59,15 @@ public enum Messages {
     REPORT_FAILURE,
     GET_ALL_EQUIPMENT,
     UPDATE_EQUIPMENT,
+    UPDATE_USAGE,
+    GET_USAGE_BY_TASK,
 
     // ---- Event management ----
 
     OPEN_EVENT,
     CANCEL_EVENT,
     CLOSE_EVENT,
+    GET_EVENTS_BY_COMMANDER,
     GET_EVENT_STATUS;
 
     // ---- Request and response payloads ----
@@ -132,5 +137,17 @@ public enum Messages {
             ResourceStatus status,
             int stationId,
             int expectedVersion
+    ) implements Serializable {}
+
+    public record EquipmentFailureNotification(
+            int taskId,
+            int equipmentId
+    ) implements Serializable {}
+
+    public record UpdateUsageRequest(
+            int taskId,
+            int usageId,
+            BigDecimal usageHours,
+            BigDecimal consumableCost
     ) implements Serializable {}
 }
