@@ -1,5 +1,6 @@
 package client.boundary;
 
+import client.control.DispatcherDisplay;
 import client.control.ReservationClientController;
 import javafx.application.Platform;
 import javafx.scene.Parent;
@@ -10,7 +11,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.IntConsumer;
 
-public class DispatcherView {
+public class DispatcherView implements DispatcherDisplay {
 
     private final Parent root;
     private final ListView<Integer> availableResources = new ListView<>();
@@ -134,12 +135,14 @@ public class DispatcherView {
         }
     }
 
+    @Override
     public void showResult(boolean success) {
         display(success
                 ? "Reservation successful"
                 : "Reservation failed");
     }
 
+    @Override
     public void showError(String message) {
         display(message);
     }
@@ -148,6 +151,7 @@ public class DispatcherView {
         controller.reserve(taskId, resourceIds);
     }
 
+    @Override
     public void showConflict(String message) {
         display(message);
     }
@@ -164,6 +168,7 @@ public class DispatcherView {
     }
 
     // Display the updated list of available resources.
+    @Override
     public void showAvailableResources(List<Integer> ids) {
 
         List<Integer> snapshot = List.copyOf(ids);
@@ -177,6 +182,7 @@ public class DispatcherView {
     }
 
     // Clear outdated availability data when a refresh fails.
+    @Override
     public void showAvailabilityError(String message) {
 
         onFx(() -> {
@@ -227,6 +233,7 @@ public class DispatcherView {
     }
 
     // Called with the affected task count returned by the server.
+    @Override
     public void confirmCancellation(int count) {
 
         onFx(() -> {

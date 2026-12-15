@@ -2,30 +2,30 @@ package server.control;
 
 import common.entity.Equipment;
 import common.entity.ResourceStatus;
+import common.entity.UserRole;
+import common.entity.Task;
+import common.entity.TaskStatus;
 
 import server.dao.ResourceDao;
 import server.dao.TaskDao;
 import server.dao.AuditLogDao;
-
 import server.dao.UserAccountDao;
+
 import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Objects;
 import java.math.BigDecimal;
-import java.sql.Connection;
-import java.sql.SQLException;
 
 public class ResourceController {
 
     private final ResourceDao resourceDao;
 
     public ResourceController(ResourceDao resourceDao) {
-
         this.resourceDao = Objects.requireNonNull(resourceDao);
     }
 
     public List<Equipment> getAllEquipment() {
-
         return resourceDao.findAllEquipment();
     }
 
@@ -33,7 +33,6 @@ public class ResourceController {
                              ResourceStatus status) {
 
         if (userId <= 0 || id <= 0) {
-
             throw new IllegalArgumentException(
                     "Invalid user or resource ID");
         }
@@ -47,7 +46,6 @@ public class ResourceController {
                               int stationId) {
 
         if (userId <= 0 || id <= 0 || stationId <= 0) {
-
             throw new IllegalArgumentException(
                     "Invalid user, equipment or station ID");
         }
@@ -88,6 +86,21 @@ public class ResourceController {
 
         Connection connection = resourceDao.getConnection();
 
+        AuthenticationController authenticationController =
+                new AuthenticationController(connection);
+
+        if (!authenticationController.authorize(
+                userId, UserRole.FieldCrewMember)
+                && !authenticationController.authorize(
+                userId, UserRole.FieldCommander)) {
+
+            throw new SecurityException(
+                    "User is not authorized to report failure");
+        }
+
+        UserAccountDao userAccountDao =
+                new UserAccountDao(connection);
+
         TaskDao taskDao = new TaskDao(connection);
 
         AuditController auditController =
@@ -100,8 +113,52 @@ public class ResourceController {
 
         try {
 
-            // UPDATED: Save the affected task ID.
-            Integer taskId = resourceDao.reportFailure(tx, id);
+            Integer crewMemberId =
+                    userAccountDao.findCrewMemberId(userId);
+
+            if (crewMemberId == null) {
+                throw new SecurityException(
+                        "User is not linked to a crew member");
+            }
+
+            Integer taskId =
+                    resourceDao.findAssignedTaskId(tx, id);
+
+            if (taskId == null) {
+                throw new IllegalStateException(
+                        "Equipment is not assigned to a task");
+            }
+
+            Task task = taskDao.lockTask(tx, taskId);
+
+            if (task == null
+                    || task.getStatus() != TaskStatus.Active) {
+
+                throw new IllegalStateException(
+                        "Task is not active");
+            }
+
+            resourceDao.lockResources(
+                    tx, List.of(id, crewMemberId));
+
+            Integer currentTaskId =
+                    resourceDao.lockAssignedTaskId(tx, id);
+
+            if (!Objects.equals(taskId, currentTaskId)) {
+                throw new IllegalStateException(
+                        "Resource assignment has changed");
+            }
+
+            Integer crewTaskId =
+                    resourceDao.lockAssignedTaskId(
+                            tx, crewMemberId);
+
+            if (!Objects.equals(taskId, crewTaskId)) {
+                throw new SecurityException(
+                        "Crew member is not assigned to this task");
+            }
+
+            resourceDao.reportFailure(tx, id);
 
             auditController.record(
                     tx,
@@ -150,6 +207,7 @@ public class ResourceController {
                 expectedVersion
         );
     }
+
     public void updateUsage(
             int userId,
             int taskId,
@@ -213,6 +271,7 @@ public class ResourceController {
 
             try {
                 if (!resourceDao.isAssignedCommander(userId, taskId)) {
+
                     throw new SecurityException(
                             "Only the assigned Field Commander "
                                     + "may view usage records");
@@ -226,10 +285,12 @@ public class ResourceController {
                 return records;
 
             } catch (RuntimeException | SQLException e) {
+
                 db.rollback();
                 throw e;
 
             } finally {
+
                 db.setAutoCommit(true);
             }
 
