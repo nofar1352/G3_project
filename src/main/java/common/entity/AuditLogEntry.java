@@ -26,11 +26,25 @@ public class AuditLogEntry implements Serializable {
         this.entityId = entityId;
     }
 
-    public LocalDateTime getTimestamp() { return timestamp; }
-    public int getUserId() { return userId; }
-    public String getAction() { return action; }
-    public String getEntityType() { return entityType; }
-    public int getEntityId() { return entityId; }
+    public LocalDateTime getTimestamp() {
+        return timestamp;
+    }
+
+    public int getUserId() {
+        return userId;
+    }
+
+    public String getAction() {
+        return action;
+    }
+
+    public String getEntityType() {
+        return entityType;
+    }
+
+    public int getEntityId() {
+        return entityId;
+    }
 
     @Override
     public String toString() {

@@ -11,11 +11,7 @@ public class SettlementController {
     private final EventDao eventDao;
 
     private final SettlementAdapter adapter =
-            new SettlementAdapter(
-                    Boolean.parseBoolean(
-                            System.getenv("SETTLEMENT_REJECT")
-                    )
-            );
+            new SettlementAdapter();
 
     public SettlementController(EventDao eventDao) {
 

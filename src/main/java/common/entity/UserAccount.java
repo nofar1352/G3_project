@@ -1,6 +1,5 @@
 package common.entity;
 
-import java.time.*;
 import java.util.*;
 
 public class UserAccount {
@@ -15,12 +14,32 @@ public class UserAccount {
         this.passwordHash = Objects.requireNonNull(passwordHash, "passwordHash");
         this.role = Objects.requireNonNull(role, "role");
     }
-    public int getId() { return id; }
-    public String getUsername() { return username; }
-    public void setUsername(String value) { this.username = Objects.requireNonNull(value, "username"); }
-    public String getPasswordHash() { return passwordHash; }
-    public void setPasswordHash(String value) { this.passwordHash = Objects.requireNonNull(value, "passwordHash"); }
-    public UserRole getRole() { return role; }
-    public void setRole(UserRole value) { this.role = Objects.requireNonNull(value, "role"); }
-    
+
+    public int getId() {
+        return id;
+    }
+
+    public String getUsername() {
+        return username;
+    }
+
+    public void setUsername(String value) {
+        this.username = Objects.requireNonNull(value, "username");
+    }
+
+    public String getPasswordHash() {
+        return passwordHash;
+    }
+
+    public void setPasswordHash(String value) {
+        this.passwordHash = Objects.requireNonNull(value, "passwordHash");
+    }
+
+    public UserRole getRole() {
+        return role;
+    }
+
+    public void setRole(UserRole value) {
+        this.role = Objects.requireNonNull(value, "role");
+    }
 }

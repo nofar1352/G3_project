@@ -1,0 +1,14 @@
+{
+  "users": [
+    { "id": 901, "username": "dispatcher3", "password": "test", "role": "Dispatcher" },
+    { "id": 902, "username": "commanderJ", "password": "test", "role": "FieldCommander", "crewMemberId": 921 }
+  ],
+  "equipment": [
+    { "id": 911, "currentStationId": 1, "status": "Available", "equipmentType": "DecontaminationTent", "engineHours": 0, "hourlyRate": 60.00 },
+    { "id": 912, "currentStationId": 3, "status": "Available", "equipmentType": "FireTruck", "engineHours": 150, "hourlyRate": 380.00 }
+  ],
+  "crewMembers": [
+    { "id": 921, "currentStationId": 1, "status": "Available", "fullName": "Commander J", "crewRole": "FieldCommander", "availability": "Available", "hourlyRate": 120.00 },
+    { "id": 922, "currentStationId": 1, "status": "Available", "fullName": "Hazmat Expert K", "crewRole": "HazmatExpert", "availability": "Available", "hourlyRate": 110.00 }
+  ]
+}

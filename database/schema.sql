@@ -182,3 +182,11 @@ CREATE TABLE IF NOT EXISTS monthly_sla_reports (
                                                    averageDurations JSON NOT NULL,
                                                    savedAt DATETIME(6) NOT NULL
 ) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS monthly_reports (
+    name VARCHAR(80) NOT NULL,
+    month CHAR(7) NOT NULL,
+    content JSON NOT NULL,
+    savedAt DATETIME(6) NOT NULL,
+    PRIMARY KEY(name, month)
+) ENGINE=InnoDB;

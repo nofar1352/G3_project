@@ -1,280 +1,204 @@
 package client.boundary;
 
 import client.control.EventClientController;
-import common.entity.EventType;
-
-import javafx.geometry.Insets;
+import client.control.EventRow;
 import javafx.scene.Parent;
 import javafx.scene.control.*;
-import java.util.Map;
-import java.util.LinkedHashMap;
-import java.util.HashSet;
-import java.util.Set;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
+import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
+/**
+ * Dispatcher screen: every open event, the live status of the selected one,
+ * and all the actions on the event and on its tasks.
+ */
 public class EventStatusView {
 
-    private final TreeView<String> taskTree;
     private final Parent root;
     private final EventClientController controller;
-    private final TextArea statusLabel;
+    private final TaskTree taskTree = new TaskTree();
+    private final ListView<EventRow> events = new ListView<>();
+    private final Label summary = new Label("Select an event");
+    private final TextArea details = new TextArea();
+    private final Label message = new Label();
 
-    public EventStatusView(EventClientController controller) {
+    private List<EventRow> openEvents = List.of();
+    // Null: show every open event.
+    private Set<Integer> commanderEvents;
+
+    // taskActions: reservation, allocation, replacement and cancellation of the selected task.
+    public EventStatusView(EventClientController controller, DispatcherView taskActions) {
 
         this.controller = Objects.requireNonNull(controller);
 
         Label title = new Label("CrisisSync - Event Management");
+        title.setStyle("-fx-font-size: 22px; -fx-font-weight: bold;");
 
-        title.setStyle(
-                "-fx-font-size: 22px; -fx-font-weight: bold;");
+        events.setPrefHeight(130);
+        events.setMinHeight(130);
+        events.setPlaceholder(new Label("No open events"));
+        events.getSelectionModel().selectedItemProperty().addListener((o, old, row) -> {
+            if (row != null && row.id() != controller.getCurrentEventId()) {
+                message.setText("");
+                controller.requestStatus(row.id());
+            }
+        });
 
-        TextField nameField = new TextField();
-        nameField.setPromptText("Event name");
-
-        ComboBox<EventType> typeBox = new ComboBox<>();
-        typeBox.getItems().setAll(EventType.values());
-        typeBox.setPromptText("Select event type");
-
-        TextField locationField = new TextField();
-        locationField.setPromptText("Event location");
-
-        Button openButton = new Button("Open Event");
-
-        TextField eventIdField = new TextField();
-        eventIdField.setPromptText("Event ID");
-
-        Button statusButton = new Button("Get Status");
         Button cancelButton = new Button("Cancel Event");
-        Button closeButton = new Button("Close Event");
-
-        statusLabel = new TextArea("Waiting for event updates...");
-        statusLabel.setWrapText(true);
-        statusLabel.setEditable(false);
-        statusLabel.setPrefRowCount(15);
-        TreeItem<String> treeRoot = new TreeItem<>("Tasks");
-        treeRoot.setExpanded(true);
-
-        taskTree = new TreeView<>(treeRoot);
-        taskTree.setPrefHeight(250);
-        openButton.setOnAction(e -> {
-
-            try {
-
-                controller.openEvent(
-                        nameField.getText(),
-                        typeBox.getValue(),
-                        locationField.getText()
-                );
-
-            } catch (RuntimeException ex) {
-
-                showError(ex.getMessage());
-            }
-        });
-
-        statusButton.setOnAction(e -> {
-
-            try {
-
-                int eventId =
-                        Integer.parseInt(eventIdField.getText());
-
-                controller.requestStatus(eventId);
-
-            } catch (NumberFormatException ex) {
-
-                showError("Invalid event ID");
-            }
-        });
-
         cancelButton.setOnAction(e -> {
-
-            try {
-
-                int eventId =
-                        Integer.parseInt(eventIdField.getText());
-
-                controller.cancelEvent(eventId);
-
-            } catch (NumberFormatException ex) {
-
-                showError("Invalid event ID");
+            EventRow event = selectedEvent();
+            if (event != null && confirmed("Cancel event " + event.id() + " - " + event.name()
+                    + " and all its unfinished tasks?")) {
+                controller.cancelEvent(event.id());
             }
         });
 
+        Button closeButton = new Button("Close Event");
         closeButton.setOnAction(e -> {
-
-            try {
-
-                int eventId =
-                        Integer.parseInt(eventIdField.getText());
-
-                controller.closeEvent(eventId);
-
-            } catch (NumberFormatException ex) {
-
-                showError("Invalid event ID");
+            EventRow event = selectedEvent();
+            if (event != null) {
+                controller.closeEvent(event.id());
             }
         });
 
+        summary.setStyle("-fx-font-size: 14px; -fx-font-weight: bold;");
+        message.setWrapText(true);
+        details.setEditable(false);
+        details.setPrefRowCount(12);
+        TitledPane detailsPane = new TitledPane("Full details", details);
+        detailsPane.setExpanded(false);
+
+        taskTree.setOnSelect(taskActions::selectTask);
         controller.setOnUpdate(this::renderStatus);
         controller.setOnError(this::showError);
 
-        TextField commanderIdField = new TextField();
-        commanderIdField.setPromptText("Field Commander ID");
+        TitledPane newEvent = new TitledPane("Open a new event", newEventForm());
+        newEvent.setExpanded(false);
+
+        root = new VBox(10,
+                title,
+                newEvent,
+                new Label("Open events"),
+                events,
+                commanderFilter(),
+                new FlowPane(8, 8, closeButton, cancelButton),
+                message,
+                new Separator(),
+                summary,
+                taskTree.getRoot(),
+                taskActions.getRoot(),
+                detailsPane);
+
+        controller.subscribeToUpdates();
+        controller.subscribeToOpenEvents(rows -> {
+            openEvents = rows;
+            showEvents();
+        });
+    }
+
+    private Parent newEventForm() {
+        TextField nameField = field("Event name");
+        ComboBox<String> typeBox = new ComboBox<>();
+        typeBox.getItems().setAll(controller.getEventTypes());
+        typeBox.setPromptText("Select event type");
+        TextField locationField = field("Event location");
+        TextField latitudeField = field("Latitude, e.g. 32.91 (needed for automatic allocation)");
+        TextField longitudeField = field("Longitude, e.g. 35.29");
+
+        Button openButton = new Button("Open Event");
+        openButton.setOnAction(e -> {
+            try {
+                message.setText("");
+                controller.openEvent(nameField.getText(), typeBox.getValue(),
+                        locationField.getText(), latitudeField.getText(), longitudeField.getText());
+            } catch (RuntimeException ex) {
+                showError(ex.getMessage());
+            }
+        });
+        return new VBox(8, nameField, typeBox, locationField, latitudeField, longitudeField, openButton);
+    }
+
+    // Show only the events of one Field Commander.
+    private Parent commanderFilter() {
+        TextField commanderIdField = field("Field Commander ID");
+        HBox.setHgrow(commanderIdField, Priority.ALWAYS);
 
         Button filterButton = new Button("Filter Events");
-
-        ComboBox<Integer> filteredEvents = new ComboBox<>();
-        filteredEvents.setPromptText("Select event");
-
         filterButton.setOnAction(e -> {
             try {
-                int commanderId = Integer.parseInt(
-                        commanderIdField.getText().trim());
-
-                controller.findEventsByCommander(
-                        commanderId,
-                        eventIds -> {
-                            filteredEvents.getItems().setAll(eventIds);
-
-                            if (eventIds.isEmpty()) {
-                                showError("No matching events");
-                            }
-                        });
-
+                controller.findEventsByCommander(Integer.parseInt(commanderIdField.getText().trim()), ids -> {
+                    commanderEvents = Set.copyOf(ids);
+                    showEvents();
+                });
             } catch (NumberFormatException ex) {
                 showError("Invalid commander ID");
             }
         });
 
-        filteredEvents.setOnAction(e -> {
-            Integer eventId = filteredEvents.getValue();
-
-            if (eventId != null) {
-                eventIdField.setText(String.valueOf(eventId));
-                controller.requestStatus(eventId);
-            }
+        Button allButton = new Button("Show All");
+        allButton.setOnAction(e -> {
+            commanderEvents = null;
+            commanderIdField.clear();
+            showEvents();
         });
+        return new HBox(8, commanderIdField, filterButton, allButton);
+    }
 
-        VBox layout = new VBox(
-                12,
-                title,
-                new Label("Create New Event"),
-                nameField,
-                typeBox,
-                locationField,
-                openButton,
-                new Separator(),
-                new Label("Manage Existing Event"),
-                commanderIdField,
-                filterButton,
-                filteredEvents,
-                eventIdField,
-                statusButton,
-                cancelButton,
-                closeButton,
-                new Separator(),
-                statusLabel,
-                new Label("Task Tree"),
-                taskTree
+    // The list is refreshed by server pushes: the shown event stays selected.
+    private void showEvents() {
+        List<EventRow> rows = openEvents.stream()
+                .filter(row -> commanderEvents == null || commanderEvents.contains(row.id())).toList();
+        events.getItems().setAll(rows);
+        selectCurrentEvent();
+    }
 
-        );
+    private void selectCurrentEvent() {
+        events.getItems().stream().filter(row -> row.id() == controller.getCurrentEventId()).findFirst()
+                .ifPresentOrElse(events.getSelectionModel()::select, events.getSelectionModel()::clearSelection);
+    }
 
-        layout.setPadding(new Insets(20));
+    private EventRow selectedEvent() {
+        EventRow event = events.getSelectionModel().getSelectedItem();
+        if (event == null) {
+            showError("Select an open event");
+        }
+        return event;
+    }
 
-        this.root = layout;
-
-        controller.subscribeToUpdates();
+    private static boolean confirmed(String question) {
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION, question, ButtonType.YES, ButtonType.NO);
+        alert.setHeaderText(null);
+        return alert.showAndWait().orElse(ButtonType.NO) == ButtonType.YES;
     }
 
     public void renderStatus(String update) {
 
-        statusLabel.setText(update);
-        statusLabel.setStyle("-fx-text-fill: green;");
-
-        TreeItem<String> treeRoot = new TreeItem<>("Tasks");
-        treeRoot.setExpanded(true);
-
-        Map<Integer, TreeItem<String>> tasks =
-                new LinkedHashMap<>();
-
-        Set<Integer> dependentTasks = new HashSet<>();
-
-        TreeItem<String> currentTask = null;
-        boolean readingDependencies = false;
-
-        for (String line : update.split("\\R")) {
-
-            line = line.trim();
-
-            if (line.equals("Task dependencies:")) {
-                readingDependencies = true;
-                continue;
-            }
-
-            if (!readingDependencies) {
-
-                if (line.matches("Task \\d+:.*")) {
-
-                    int taskId = Integer.parseInt(
-                            line.substring(5, line.indexOf(':')));
-
-                    currentTask = new TreeItem<>(line);
-                    currentTask.setExpanded(true);
-
-                    tasks.put(taskId, currentTask);
-
-                } else if (currentTask != null
-                        && (line.startsWith("Status:")
-                        || line.startsWith("Resource:")
-                        || line.startsWith("Time exceeded:"))) {
-
-                    currentTask.getChildren().add(
-                            new TreeItem<>(line));
-                }
-
-            } else if (line.matches("Task \\d+ -> Task \\d+")) {
-
-                String[] parts = line.split(" -> ");
-
-                int predecessorId =
-                        Integer.parseInt(parts[0].substring(5));
-
-                int successorId =
-                        Integer.parseInt(parts[1].substring(5));
-
-                if (tasks.containsKey(predecessorId)
-                        && tasks.containsKey(successorId)) {
-
-                    TreeItem<String> predecessor =
-                            tasks.get(predecessorId);
-
-                    TreeItem<String> successor =
-                            tasks.get(successorId);
-
-                    predecessor.getChildren().add(
-                            new TreeItem<>("Successor: "
-                                    + successor.getValue()));
-
-                    dependentTasks.add(successorId);
-                }
-            }
-        }
-
-        treeRoot.getChildren().addAll(tasks.values());
-
-        taskTree.setRoot(treeRoot);
+        message.setText("");
+        details.setText(update);
+        // The part before the tasks: details of the event and its progress.
+        summary.setText(update.split("\\R\\R?Tasks:", 2)[0].replaceAll("\\R+", "\n").trim());
+        taskTree.show(update);
+        selectCurrentEvent();
     }
+
     private void showError(String error) {
 
-        statusLabel.setText(error);
-        statusLabel.setStyle("-fx-text-fill: red;");
+        message.setStyle("-fx-text-fill: red; -fx-font-weight: bold;");
+        message.setText(error);
     }
+
+    private static TextField field(String prompt) {
+        TextField field = new TextField();
+        field.setPromptText(prompt);
+        return field;
+    }
+
     public Parent getRoot() {
         return root;
     }
-
 }

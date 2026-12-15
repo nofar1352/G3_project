@@ -1,5 +1,6 @@
 package server;
 
+import server.dao.DatabaseConfig;
 import common.entity.AuditLogEntry;
 import server.control.AuditController;
 import server.control.TaskController;
@@ -146,16 +147,22 @@ public class TaskCompletionTest {
     // ------------------------------------------------------------------
 
     // Also used by ServerEndToEndTest.
-    static void resetTestDatabase() throws Exception {
+    // extraFiles: more data files from the database folder, loaded last.
+    static void resetTestDatabase(String... extraFiles) throws Exception {
         String schema = Files.readString(Path.of("database", "schema.sql"), StandardCharsets.UTF_8)
                 .replace("CrisisSync", TEST_DB);
         String data = Files.readString(Path.of("database", "test_data_member2.sql"), StandardCharsets.UTF_8);
+        String usage = Files.readString(Path.of("database", "test_data_member2_usage.sql"), StandardCharsets.UTF_8);
 
         try (Connection db = connect(""); Statement s = db.createStatement()) {
             s.execute("DROP DATABASE IF EXISTS " + TEST_DB);
             runScript(s, schema);
             s.execute("USE " + TEST_DB);
             runScript(s, data);
+            runScript(s, usage);
+            for (String file : extraFiles) {
+                runScript(s, Files.readString(Path.of("database", file), StandardCharsets.UTF_8));
+            }
         }
         System.out.println("Test schema " + TEST_DB + " created and loaded.");
     }

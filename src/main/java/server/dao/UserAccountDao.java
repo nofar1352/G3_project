@@ -12,7 +12,7 @@ public class UserAccountDao {
         this.db = db;
     }
 
-    public UserAccount findByUsername(String username) throws SQLException {
+    public UserAccount findByUsername(String username) {
         try (var p = db.prepareStatement(
                 "SELECT id,username,passwordHash,role FROM user_accounts WHERE username=?")) {
             p.setString(1, username);
@@ -26,6 +26,48 @@ public class UserAccountDao {
                         UserRole.valueOf(r.getString(4)))
                         : null;
             }
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    // The role of a user, or null if there is no such user.
+    public UserRole findRole(int userId) {
+        try (var p = db.prepareStatement(
+                "SELECT role FROM user_accounts WHERE id=?")) {
+            p.setInt(1, userId);
+
+            try (var r = p.executeQuery()) {
+                return r.next() ? UserRole.valueOf(r.getString(1)) : null;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    // False if there is no such user.
+    public boolean updateAccount(int userId, String username, UserRole role) {
+        try (var p = db.prepareStatement(
+                "UPDATE user_accounts SET username=?, role=? WHERE id=?")) {
+            p.setString(1, username);
+            p.setString(2, role.name());
+            p.setInt(3, userId);
+            return p.executeUpdate() == 1;
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    public void insert(int id, String username, String passwordHash, String role) {
+        try (var p = db.prepareStatement(
+                "INSERT INTO user_accounts (id, username, passwordHash, role) VALUES (?, ?, ?, ?)")) {
+            p.setInt(1, id);
+            p.setString(2, username);
+            p.setString(3, passwordHash);
+            p.setString(4, role);
+            p.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
         }
     }
 
@@ -33,14 +75,15 @@ public class UserAccountDao {
         var result = new ArrayList<common.protocol.Messages.AccountSummary>();
 
         try (var p = db.prepareStatement(
-                "SELECT id,username,role FROM user_accounts ORDER BY id");
+                "SELECT id,username,role,crewMemberId FROM user_accounts ORDER BY id");
              var r = p.executeQuery()) {
 
             while (r.next()) {
                 result.add(new common.protocol.Messages.AccountSummary(
                         r.getInt(1),
                         r.getString(2),
-                        UserRole.valueOf(r.getString(3))));
+                        UserRole.valueOf(r.getString(3)),
+                        r.getObject(4, Integer.class)));
             }
         }
 
@@ -66,6 +109,37 @@ public class UserAccountDao {
                         : null;
             }
 
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    // The last row is locked, so two administrators never get the same id.
+    public int nextId() {
+        try (var p = db.prepareStatement(
+                "SELECT id FROM user_accounts ORDER BY id DESC LIMIT 1 FOR UPDATE");
+             var r = p.executeQuery()) {
+            return r.next() ? r.getInt(1) + 1 : 1;
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    // passwordHash null: keep the current password. False if there is no such user.
+    public boolean updateDetails(int userId, String username, String passwordHash,
+                                 UserRole role, Integer crewMemberId) {
+        try (var p = db.prepareStatement(
+                "UPDATE user_accounts SET username=?, passwordHash=COALESCE(?, passwordHash), "
+                        + "role=?, crewMemberId=? WHERE id=?")) {
+            p.setString(1, username);
+            p.setString(2, passwordHash);
+            p.setString(3, role.name());
+            p.setObject(4, crewMemberId);
+            p.setInt(5, userId);
+            return p.executeUpdate() == 1;
+        } catch (SQLIntegrityConstraintViolationException e) {
+            throw new IllegalArgumentException(
+                    "The username is taken, or the crew member does not exist or already has an account", e);
         } catch (SQLException e) {
             throw new IllegalStateException(e);
         }

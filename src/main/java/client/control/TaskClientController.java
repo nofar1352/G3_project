@@ -1,8 +1,6 @@
 package client.control;
 
 import client.CrisisClient;
-import client.boundary.DispatcherView;
-import client.boundary.FieldCommanderView;
 
 import java.util.Objects;
 import java.util.concurrent.CompletionException;
@@ -10,14 +8,14 @@ import java.math.BigDecimal;
 
 /**
  * Client-side control for the task life-cycle:
- * - completion reported by a Field Commander (FieldCommanderView)
- * - cancellation requested by a Dispatcher (DispatcherView)
+ * - completion reported by a Field Commander (FieldCommanderDisplay)
+ * - cancellation requested by a Dispatcher (DispatcherDisplay)
  * Views talk only to this controller; only this controller talks to CrisisClient.
  */
 public class TaskClientController {
 
     private final CrisisClient client;
-    private FieldCommanderView commanderView;
+    private FieldCommanderDisplay commanderView;
 
     public TaskClientController(CrisisClient client) {
         this.client = Objects.requireNonNull(client);
@@ -29,12 +27,12 @@ public class TaskClientController {
     // Field Commander: report task completion (FR-03)
     // ------------------------------------------------------------------
 
-    public void setFieldCommanderView(FieldCommanderView view) {
+    public void setFieldCommanderView(FieldCommanderDisplay view) {
         this.commanderView = Objects.requireNonNull(view);
     }
 
     public void completeTask(int taskId) {
-        FieldCommanderView view = commanderView;
+        FieldCommanderDisplay view = commanderView;
         if (taskId <= 0) {
             view.showCompletionError("Enter a valid task ID");
             return;
@@ -55,15 +53,15 @@ public class TaskClientController {
     // Dispatcher: cancel a task after seeing how many tasks it affects
     // ------------------------------------------------------------------
 
-    // Binds the cancellation buttons that DispatcherView already has.
-    public void connectDispatcher(DispatcherView view) {
+    // Binds the cancellation buttons that DispatcherDisplay already has.
+    public void connectDispatcher(DispatcherDisplay view) {
         view.connectCancellation(
                 taskId -> requestCancellationCount(view, taskId),
                 taskId -> cancelTask(view, taskId));
     }
 
     // Step 1: ask the server how many tasks will be cancelled.
-    private void requestCancellationCount(DispatcherView view, int taskId) {
+    private void requestCancellationCount(DispatcherDisplay view, int taskId) {
         client.countCancellation(taskId).whenComplete((count, error) -> {
             if (error == null) {
                 view.confirmCancellation(count);   // view shows Yes/No dialog
@@ -74,7 +72,7 @@ public class TaskClientController {
     }
 
     // Step 2: after the Dispatcher confirms, cancel for real.
-    private void cancelTask(DispatcherView view, int taskId) {
+    private void cancelTask(DispatcherDisplay view, int taskId) {
         client.cancelTask(taskId).whenComplete((cancelled, error) -> {
             if (error == null) {
                 view.showError(cancelled == 0
@@ -91,7 +89,7 @@ public class TaskClientController {
     // ------------------------------------------------------------------
 
     private void tasksUpdated() {
-        FieldCommanderView view = commanderView;
+        FieldCommanderDisplay view = commanderView;
         if (view != null) {
             view.showTasksUpdated();
         }

@@ -1,11 +1,10 @@
 package server.control;
 
-import server.CrisisServer;
 import java.util.ArrayList;
 import java.util.List;
 
 public class ServerMonitorController
-        implements CrisisServer.ServerEvents {
+        implements ServerEvents {
 
     private final List<String> clients;
     private final List<String> logs;
@@ -84,5 +83,11 @@ public class ServerMonitorController
     public synchronized void setOnUpdate(Runnable onUpdate) {
 
         this.onUpdate = onUpdate;
+    }
+
+    // Demonstration of a settlement that the external system rejects.
+    public void simulateSettlementRejection(boolean reject) {
+        SettlementAdapter.setRejectionSimulated(reject);
+        log("Settlement system simulation: " + (reject ? "REJECT" : "APPROVE"));
     }
 }

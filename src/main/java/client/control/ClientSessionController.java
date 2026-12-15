@@ -144,6 +144,12 @@ public class ClientSessionController {
         return userId;
     }
 
+    // For the screens, which do not use entities. Null when not logged in.
+    public String getRoleName() {
+        UserRole current = role;
+        return current == null ? null : current.name();
+    }
+
     public UserRole getRole() {
 
         return role;

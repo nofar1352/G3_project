@@ -1,5 +1,6 @@
 package client.boundary;
 
+import client.control.FieldCommanderDisplay;
 import client.control.TaskClientController;
 import javafx.application.Platform;
 import javafx.scene.Parent;
@@ -20,7 +21,7 @@ import java.util.Objects;
  * Field Commander screen: report completion of the assigned Active task.
  * Talks only to TaskClientController (ECB: boundary -> control).
  */
-public class FieldCommanderView {
+public class FieldCommanderView implements FieldCommanderDisplay {
 
     private static final DateTimeFormatter TIME =
             DateTimeFormatter.ofPattern("HH:mm:ss");
@@ -52,7 +53,7 @@ public class FieldCommanderView {
         this.controller = Objects.requireNonNull(controller);
         controller.setFieldCommanderView(this);
 
-        taskIdField.setPromptText("Task ID");
+        taskIdField.setPromptText("Task ID (or click it in the task tree)");
         usageHoursField.setPromptText("Engine Hours");
         consumableCostField.setPromptText("Consumable Cost");
 
@@ -161,6 +162,13 @@ public class FieldCommanderView {
                 completeButton,
                 result,
                 updates);
+    }
+
+    // The task clicked in the task tree.
+    public void selectTask(int taskId) {
+        if (!taskIdField.isDisabled() && !taskIdField.getText().equals(String.valueOf(taskId))) {
+            taskIdField.setText(String.valueOf(taskId));
+        }
     }
 
     public Parent getRoot() {

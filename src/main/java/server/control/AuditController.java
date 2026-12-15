@@ -23,10 +23,25 @@ public class AuditController {
     public static final String PROMOTE_READY = "PROMOTE_READY";
     public static final String REPORT_FAILURE = "REPORT_FAILURE";
     public static final String REPLACE_RESOURCE = "REPLACE_RESOURCE";
+    public static final String CREATE = "CREATE";
+    public static final String CHANGE_DEPENDENCIES = "CHANGE_DEPENDENCIES";
+    public static final String OPEN = "OPEN";
+    public static final String CLOSE = "CLOSE";
+    public static final String SETTLE = "SETTLE";
+    public static final String UPDATE_STATUS = "UPDATE_STATUS";
+    public static final String UPDATE_EQUIPMENT = "UPDATE_EQUIPMENT";
+    public static final String MOVE_EQUIPMENT = "MOVE_EQUIPMENT";
+    public static final String UPDATE_SHIFT = "UPDATE_SHIFT";
+    public static final String UPDATE_AVAILABILITY = "UPDATE_AVAILABILITY";
+    public static final String UPDATE_USAGE = "UPDATE_USAGE";
+    public static final String UPDATE_ACCOUNT = "UPDATE_ACCOUNT";
+    public static final String LOAD_INITIAL_DATA = "LOAD_INITIAL_DATA";
 
     // Entity types written to the audit log.
     public static final String TASK = "Task";
     public static final String RESOURCE = "Resource";
+    public static final String EVENT = "Event";
+    public static final String ACCOUNT = "Account";
 
     private static final int MAX_ENTRIES = 500;
 

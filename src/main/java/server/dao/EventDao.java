@@ -127,6 +127,9 @@ public class EventDao {
         String sql = """
             SELECT
                 COUNT(*) AS total,
+                (SELECT COUNT(*) FROM tasks done
+                 WHERE done.eventId = ?
+                 AND done.status = 'Completed') AS completedTasks,
                 COUNT(CASE
                     WHEN endedAt IS NULL
                     OR usageHours IS NULL
@@ -137,8 +140,8 @@ public class EventDao {
                     OR consumableCost < 0
                     THEN 1
                 END) AS incomplete,
-                SUM(usageHours * hourlyRate
-                    + consumableCost) AS totalCost
+                COALESCE(SUM(usageHours * hourlyRate
+                    + consumableCost), 0) AS totalCost
             FROM resource_usage ru
             JOIN tasks t ON t.id = ru.taskId
             WHERE t.eventId = ?
@@ -148,12 +151,15 @@ public class EventDao {
                      connection.prepareStatement(sql)) {
 
             p.setInt(1, eventId);
+            p.setInt(2, eventId);
 
             try (ResultSet r = p.executeQuery()) {
 
                 r.next();
 
+                // No usage at all is valid only if no task was performed: the cost is then 0.
                 if (r.getInt("total") == 0
+                        && r.getInt("completedTasks") > 0
                         || r.getInt("incomplete") > 0) {
 
                     throw new IllegalStateException(
@@ -306,7 +312,12 @@ public class EventDao {
                    tr.resourceId,
                    e.equipmentType,
                    c.fullName,
-                   c.crewRole
+                   c.crewRole,
+                   (SELECT GROUP_CONCAT(pr.failedResourceId)
+                    FROM pending_replacements pr
+                    WHERE pr.taskId = t.id) AS failedEquipment,
+                   (SELECT rp.requirements FROM resource_packages rp
+                    WHERE rp.taskId = t.id) AS requirements
             FROM tasks t
             LEFT JOIN task_resources tr
                 ON t.id = tr.taskId
@@ -351,6 +362,26 @@ public class EventDao {
                         java.sql.Timestamp completedAt =
                                 rs.getTimestamp("completedAt");
 
+                        details.append("Estimated: ")
+                                .append(estimatedDuration / 60)
+                                .append(" min\n");
+
+                        String requirements = rs.getString("requirements");
+
+                        if (requirements != null) {
+                            details.append("Requires: ")
+                                    .append(requirements.replaceAll("[\\[\\]\"]", ""))
+                                    .append("\n");
+                        }
+
+                        String failed = rs.getString("failedEquipment");
+
+                        if (failed != null) {
+                            details.append("Replacement needed: equipment ")
+                                    .append(failed)
+                                    .append("\n");
+                        }
+
                         if (startedAt != null
                                 && ("Active".equals(rs.getString("status"))
                                 || "Completed".equals(rs.getString("status")))) {
@@ -363,6 +394,10 @@ public class EventDao {
                                     startedAt.toLocalDateTime(),
                                     end
                             ).getSeconds();
+
+                            details.append("Elapsed: ")
+                                    .append(elapsed / 60)
+                                    .append(" min\n");
 
                             if (elapsed > estimatedDuration) {
 
@@ -512,4 +547,80 @@ public class EventDao {
         }
     }
 
+    public void saveCoordinates(int eventId, double latitude, double longitude) {
+
+        try (PreparedStatement p = connection.prepareStatement(
+                "INSERT INTO event_locations (eventId, latitude, longitude) VALUES (?, ?, ?)")) {
+
+            p.setInt(1, eventId);
+            p.setDouble(2, latitude);
+            p.setDouble(3, longitude);
+            p.executeUpdate();
+
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    // Name, type, location and elapsed time, for the live status screen.
+    public String getDetails(int eventId) {
+
+        try (PreparedStatement p = connection.prepareStatement(
+                "SELECT name, type, location, openedAt, "
+                        + "COALESCE(closedAt, cancelledAt) AS endedAt "
+                        + "FROM events WHERE id = ?")) {
+
+            p.setInt(1, eventId);
+
+            try (ResultSet r = p.executeQuery()) {
+
+                if (!r.next()) {
+                    throw new IllegalStateException(
+                            "Event not found: " + eventId);
+                }
+
+                LocalDateTime openedAt =
+                        r.getObject("openedAt", LocalDateTime.class);
+                LocalDateTime endedAt =
+                        r.getObject("endedAt", LocalDateTime.class);
+                long minutes = java.time.Duration.between(openedAt,
+                        endedAt != null ? endedAt : LocalDateTime.now())
+                        .toMinutes();
+
+                return "Event " + eventId + ": " + r.getString("name")
+                        + "\nType: " + r.getString("type")
+                        + "\nLocation: " + r.getString("location")
+                        + "\nOpened: " + openedAt.withNano(0)
+                        + " (" + minutes / 60 + "h "
+                        + minutes % 60 + "m)\n\n";
+            }
+
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    // resource_usage keeps the assignment also after the task is finished.
+    public List<Integer> findEventsByCrewMember(int crewMemberId) {
+
+        try (PreparedStatement p = connection.prepareStatement(
+                "SELECT DISTINCT t.eventId FROM resource_usage ru "
+                        + "JOIN tasks t ON t.id = ru.taskId "
+                        + "WHERE ru.resourceId = ? ORDER BY t.eventId")) {
+
+            p.setInt(1, crewMemberId);
+            List<Integer> eventIds = new ArrayList<>();
+
+            try (ResultSet r = p.executeQuery()) {
+                while (r.next()) {
+                    eventIds.add(r.getInt(1));
+                }
+            }
+
+            return eventIds;
+
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 }

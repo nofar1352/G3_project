@@ -19,7 +19,7 @@ public class AuditClientController {
      * AdministratorView implements this, so this controller does not depend on it.
      */
     public interface AuditDisplay {
-        void showAuditEntries(List<AuditLogEntry> entries);
+        void showAuditEntries(List<String> entries);
         void showAuditError(String message);
     }
 
@@ -49,7 +49,8 @@ public class AuditClientController {
         loadedOnce = true;
         client.getAuditLog(DEFAULT_LIMIT).whenComplete((entries, error) -> {
             if (error == null) {
-                target.showAuditEntries(List.copyOf(entries));
+                target.showAuditEntries(
+                        entries.stream().map(AuditLogEntry::toString).toList());
             } else {
                 target.showAuditError(messageOf(error));
             }
