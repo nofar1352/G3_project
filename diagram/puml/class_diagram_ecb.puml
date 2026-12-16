@@ -41,6 +41,8 @@ package "client.boundary" {
     +reserve(taskId : int, resourceIds : List<Integer>) : void
     +cancelTask(taskId : int) : void
     +confirmCancel(taskId : int, confirmed : boolean) : void
+    -allocate(taskId : int, criterion : String) : void
+    -replace(taskId : int, failedId : int, replacementId : int) : void
     +showResult(success : boolean) : void
     +showConflict(message : String) : void
     +showAvailableResources(details : List<String>) : void
@@ -49,6 +51,8 @@ package "client.boundary" {
   }
   class TaskPlanningView <<(B,#90CAF9) boundary>> {
     -root : Parent
+    -createTask() : void
+    -changeDependencies() : void
   }
   class FieldCommanderView <<(B,#90CAF9) boundary>> {
     -root : Parent
@@ -61,6 +65,9 @@ package "client.boundary" {
   class EventStatusView <<(B,#90CAF9) boundary>> {
     -root : Parent
     +renderStatus(status : String) : void
+    -openEvent(name : String, type : EventType, location : String) : void
+    -cancelEvent(eventId : int) : void
+    -closeEvent(eventId : int) : void
   }
   class LogisticsView <<(B,#90CAF9) boundary>> {
     -root : Parent
@@ -69,8 +76,19 @@ package "client.boundary" {
     -update() : void
     -showConflict(text : String) : void
   }
+  class CrewAvailabilityView <<(B,#90CAF9) boundary>> {
+    -root : Parent
+    -update(available : boolean) : void
+    -showCrew(crew : List<CrewRow>) : void
+  }
+  class MyEventsView <<(B,#90CAF9) boundary>> {
+    -root : Parent
+    -showEvents(eventIds : List<Integer>) : void
+    -showTaskDetails(status : String) : void
+  }
   class FieldCrewView <<(B,#90CAF9) boundary>> {
     -root : Parent
+    -startShift(available : boolean) : void
     +reportFailure(equipmentId : int) : void
   }
   class AdministratorView <<(B,#90CAF9) boundary>> {
@@ -135,6 +153,8 @@ end note
     +openEvent(name : String, type : EventType, location : String, latitude : Double, longitude : Double) : void
     +cancelEvent(eventId : int) : void
     +closeEvent(eventId : int) : void
+    +requestStatus(eventId : int) : void
+    +subscribeToMyEvents(onResult : Consumer<List<Integer>>) : void
     +handleUpdate(status : String) : void
   }
   class ResourceClientController <<(C,#A5D6A7) control>> {
@@ -143,6 +163,7 @@ end note
     +updateEquipment(id : int, status : String, stationId : int, expectedVersion : int) : void
     +subscribeToUpdates() : void
     +reportFailure(id : int) : void
+    +startShift(id : int, available : boolean) : void
     +updateCrewAvailability(crewMemberId : int, available : boolean) : void
   }
   class EquipmentRow <<(C,#A5D6A7) control>> {
@@ -159,6 +180,7 @@ end note
   }
   class AdministrationClientController <<(C,#A5D6A7) control>> {
     +saveAccount(id : Integer, username : String, password : String, role : String, crewMemberId : Integer, onSaved : Consumer<Integer>) : void
+    +loadInitialData(file : Path, onResult : Runnable) : void
     +findEvents(from : LocalDate, to : LocalDate, type : String, status : String, onResult : Consumer<List<EventRow>>) : void
     +loadHistory(eventId : int, onResult : Consumer<String>) : void
   }
@@ -170,10 +192,27 @@ end note
 package "client" {
   class CrisisClient <<(C,#A5D6A7) control>> {
     +login(username : String, password : String) : CompletableFuture<LoginResponse>
+    +loadInitialData(json : String) : CompletableFuture<Void>
     +getAllEquipment() : CompletableFuture<List<Equipment>>
     +updateEquipment(id : int, status : ResourceStatus, stationId : int, expectedVersion : int) : CompletableFuture<Void>
     +getAvailableDetails() : CompletableFuture<List<String>>
     +reservePackage(taskId : int, resourceIds : List<Integer>) : CompletableFuture<Boolean>
+    +allocatePackage(taskId : int, criterion : String) : CompletableFuture<Boolean>
+    +replaceResource(taskId : int, failedResourceId : int, replacementId : int) : CompletableFuture<Boolean>
+    +createTask(eventId : int, name : String, estimatedMinutes : int, requirements : List<String>, predecessorIds : List<Integer>) : CompletableFuture<Integer>
+    +changeDependencies(taskId : int, predecessorIds : List<Integer>) : CompletableFuture<String>
+    +openEvent(name : String, type : EventType, location : String, latitude : Double, longitude : Double) : CompletableFuture<Integer>
+    +cancelEvent(eventId : int) : CompletableFuture<Void>
+    +closeEvent(eventId : int) : CompletableFuture<Boolean>
+    +getEventStatus(eventId : int) : CompletableFuture<String>
+    +getMyEvents() : CompletableFuture<List<Integer>>
+    +startShift(id : int, available : boolean) : CompletableFuture<Void>
+    +reportFailure(id : int) : CompletableFuture<Void>
+    +updateCrewAvailability(crewMemberId : int, available : boolean) : CompletableFuture<Void>
+    +updateUsage(taskId : int, usageId : int, usageHours : BigDecimal, consumableCost : BigDecimal) : CompletableFuture<Void>
+    +saveAccount(account : AccountRequest) : CompletableFuture<Integer>
+    +listEvents(filter : EventFilter) : CompletableFuture<List<EventSummary>>
+    +getEventHistory(eventId : int) : CompletableFuture<EventHistory>
     +completeTask(taskId : int) : CompletableFuture<Void>
     +countCancellation(taskId : int) : CompletableFuture<Integer>
     +cancelTask(taskId : int) : CompletableFuture<Integer>
@@ -228,13 +267,28 @@ package "ocsfplus" {
 ' SERVER
 ' =====================================================================
 
+package "common.protocol" {
+  enum Messages <<control>> {
+    GET_ALL_EQUIPMENT
+    UPDATE_EQUIPMENT
+    RESERVE_PACKAGE
+    COUNT_CANCELLATION
+    CANCEL_TASK
+    COMPLETE_TASK
+    VIEW_REPORT
+    TASKS_UPDATED
+    RESOURCES_UPDATED
+  }
+}
+
 package "server" {
 note as PrototypeNote
-  Assignment 2 prototype
-  PrototypeConnectView, LogisticsView, ClientSessionController,
-  ResourceClientController, CrisisClient, PrototypeServer,
-  PrototypeEquipmentDao, ServerMonitorView and
-  ServerMonitorController are implemented in the prototype.
+  Border colors
+  Green: implemented in the Assignment 2 prototype.
+  Orange: partly implemented in the prototype.
+  Black: designed for the full system (next sprints).
+  Packages javafx, ocsf, ocsfplus and java.sql are
+  libraries that the prototype uses.
 end note
   class PrototypeServer <<(C,#A5D6A7) control>> {
     -events : ServerEvents
@@ -261,6 +315,9 @@ package "server.boundary" {
     +start(stage : Stage) : void
     +stop() : void
   }
+  class DatabasePasswordDialog <<(B,#90CAF9) boundary>> {
+    +ensureConnected(controller : DatabaseAccessController) : boolean
+  }
   class ServerMonitorView <<(B,#90CAF9) boundary>> {
     -root : Parent
     +displayConnections(clients : List<String>) : void
@@ -275,6 +332,8 @@ note as StrategyNote
   AllocationStrategy; ClosestAvailableStrategy is one criterion.
   Serves the story requirement: new criteria for automatic
   allocation can be added without changing the controller.
+  If a chosen resource was just taken, allocate tries the next
+  best alternative (up to 2 more attempts).
 end note
   interface ServerEvents <<(C,#A5D6A7) control>> {
     +clientConnected(clientId : String, ip : String, hostName : String) : void
@@ -287,9 +346,15 @@ end note
     +clientDisconnected(clientId : String) : void
     +log(line : String) : void
   }
+  class DatabaseAccessController <<(C,#A5D6A7) control>> {
+    -url : String
+    +check() : String
+    +usePassword(password : String) : void
+  }
   class AuthenticationController <<(C,#A5D6A7) control>> {
     +authenticate(username : String, password : String) : UserAccount
     +authorize(userId : int, role : UserRole) : boolean
+    +loadInitialDataJson(userId : int, json : String) : void
   }
   class AccountController <<(C,#A5D6A7) control>> {
     +listAccounts(role : UserRole) : List<AccountSummary>
@@ -320,16 +385,18 @@ end note
     NOT_FOUND
     NOT_ACTIVE
     NOT_AUTHORIZED
-    MISSING_USAGE_DATA
   }
   class TaskPlanningController <<(C,#A5D6A7) control>> {
     +createTask(userId : int, eventId : int, name : String, duration : Duration, requirements : List<String>, predecessorIds : List<Integer>) : int
     +changeDependencies(userId : int, taskId : int, predecessorIds : List<Integer>) : TaskStatus
+    -createsCycle(taskId : int, newPredecessors : List<Integer>, dependencies : List<TaskDependency>) : boolean
   }
   class EventController <<(C,#A5D6A7) control>> {
     +openEvent(userId : int, name : String, type : EventType, location : String) : Event
     +cancelEvent(userId : int, eventId : int) : void
     +closeEvent(userId : int, eventId : int) : boolean
+    +viewStatus(userId : int, role : UserRole, eventId : int) : String
+    +findEventsByCrewMember(crewMemberId : int) : List<Integer>
   }
   class HistoryController <<(C,#A5D6A7) control>> {
     +listEvents(role : UserRole, filter : EventFilter) : List<EventSummary>
@@ -340,6 +407,9 @@ end note
     +moveEquipment(userId : int, id : int, stationId : int) : void
     +updateEquipment(userId : int, id : int, status : ResourceStatus, stationId : int, expectedVersion : int) : boolean
     +reportFailure(userId : int, id : int) : Integer
+    +startShift(userId : int, id : int, available : boolean) : void
+    +updateCrewAvailability(userId : int, crewMemberId : int, available : boolean) : void
+    +updateUsage(userId : int, taskId : int, usageId : int, usageHours : BigDecimal, consumableCost : BigDecimal) : void
   }
   class ReportController <<(C,#A5D6A7) control>> {
     -reports : List<MonthlyReport>
@@ -371,6 +441,7 @@ end note
     +calculateCosts(eventId : int) : BigDecimal
   }
   class SettlementAdapter <<(C,#A5D6A7) control>> {
+    -simulateRejection : boolean
     +submit(amount : BigDecimal) : String
   }
   class AuditController <<(C,#A5D6A7) control>> {
@@ -397,6 +468,9 @@ package "server.dao" {
     +allPredecessorsCompleted(tx : Connection, taskId : int) : boolean
     +findCascade(tx : Connection, taskId : int) : List<Task>
     +countCascade(taskId : int) : int
+    +findUnfinishedByEvent(tx : Connection, eventId : int) : List<Task>
+    +insert(tx : Connection, eventId : int, name : String, estimatedDuration : Duration, status : TaskStatus, requirements : List<String>) : int
+    +replaceDependencies(tx : Connection, taskId : int, predecessorIds : List<Integer>) : void
   }
   class ResourceDao <<(C,#A5D6A7) control>> {
     -connection : Connection
@@ -404,14 +478,20 @@ package "server.dao" {
     +reserveAll(tx : Connection, taskId : int, resourceIds : List<Integer>) : void
     +releaseAll(tx : Connection, taskId : int) : void
     +isAssignedCommander(userId : int, taskId : int) : boolean
-    +hasCompleteUsageData(tx : Connection, taskId : int) : boolean
     +findAvailable() : List<Resource>
+    +updateStatus(id : int, status : ResourceStatus) : void
+    +moveEquipment(id : int, stationId : int) : void
+    +startShift(id : int, available : boolean) : void
+    +updateUsage(taskId : int, usageId : int, usageHours : BigDecimal, consumableCost : BigDecimal) : void
   }
   class EventDao <<(C,#A5D6A7) control>> {
     -connection : Connection
     +findById(eventId : int) : Event
     +save(event : Event) : void
     +allTasksFinal(eventId : int) : boolean
+    +insert(event : Event) : Event
+    +calculateCosts(eventId : int) : BigDecimal
+    +saveSettlement(eventId : int, totalCost : BigDecimal, transactionToken : String) : void
   }
   class HistoryDao <<(C,#A5D6A7) control>> {
     -connection : Connection
@@ -479,6 +559,18 @@ package "common.entity" {
   class TaskDependency <<(E,#FFE082) entity>> {
     -predecessorTaskId : int
     -successorTaskId : int
+  }
+  class ResourceUsage <<(E,#FFE082) entity>> {
+    -startedAt : LocalDateTime
+    -endedAt : LocalDateTime
+    -usageHours : BigDecimal
+    -hourlyRate : BigDecimal
+    -consumableCost : BigDecimal
+  }
+  class Settlement <<(E,#FFE082) entity>> {
+    -totalCost : BigDecimal
+    -transactionToken : String
+    -settledAt : LocalDateTime
   }
   class ResourcePackage <<(E,#FFE082) entity>> {
     -taskId : int
@@ -604,6 +696,8 @@ EventStatusView "1" -- "1" EventClientController : is refreshed by
 FieldCommanderView "1" -- "1" TaskClientController : reports completion to
 LogisticsView "1" -- "1" ResourceClientController : updates equipment through
 LogisticsView "1" -- "0..*" EquipmentRow : displays
+CrewAvailabilityView "1" -- "1" ResourceClientController : updates crew through
+MyEventsView "1" -- "1" EventClientController : views assigned tasks through
 FieldCrewView "1" -- "1" ResourceClientController : reports failures to
 AdministratorView "1" -- "1" ReportClientController : requests reports from
 AdministratorView "1" -- "1" AdministrationClientController : manages accounts through
@@ -662,6 +756,8 @@ SettlementController "1" o-- "1" SettlementAdapter : submits through
 
 PrototypeServer "1" -- "1" PrototypeEquipmentDao : reads and updates through
 AuthenticationController "1" -- "1" UserAccountDao : uses
+AuthenticationController "1" -- "1" ResourceDao : loads initial data through
+AuthenticationController "1" -- "1" AuditController : records with
 AccountController "1" -- "1" UserAccountDao : uses
 AccountController "1" -- "1" AuditController : records with
 ReservationController "1" -- "1" TaskDao : uses
@@ -673,13 +769,22 @@ TaskController "1" -- "1" AuditController : records with
 TaskPlanningController "1" -- "1" TaskDao : uses
 TaskPlanningController "1" -- "1" AuditController : records with
 EventController "1" -- "1" EventDao : uses
+EventController "1" -- "1" TaskDao : cancels tasks through
+EventController "1" -- "1" ResourceDao : releases resources through
+SettlementController "1" -- "1" EventDao : saves settlement through
 EventController "1" -- "1" AuditController : records with
 HistoryController "1" -- "1" HistoryDao : uses
 ResourceController "1" -- "1" ResourceDao : uses
+ResourceController "1" -- "1" AuditController : records with
+CrisisClient "1" -- "0..*" Messages : sends
+CrisisServer "1" -- "0..*" Messages : handles
+PrototypeServer "1" -- "0..*" Messages : handles
 ReportController "1" -- "1" ReportDao : uses
 MonthlyReport "0..*" -- "1" ReportDao : reads and saves through
 AuditController "1" -- "1" AuditLogDao : uses
 
+DatabasePasswordDialog "1" -- "1" DatabaseAccessController : checks the password with
+DatabaseAccessController "1" -- "0..1" Connection : opens
 PrototypeEquipmentDao "0..*" -- "1" Connection : executes SQL through
 TaskDao "0..*" -- "1" Connection : executes SQL through
 ResourceDao "0..*" -- "1" Connection : executes SQL through
@@ -703,6 +808,9 @@ AuditLogDao "1" -- "0..*" AuditLogEntry : persists
 ' =====================================================================
 Event "1" *-- "0..*" Task : contains
 Task "1" *-- "1" ResourcePackage : requires
+Task "1" *-- "0..*" ResourceUsage : records
+ResourceUsage "0..*" -- "1" Resource : measures
+Event "1" *-- "0..1" Settlement : is settled by
 Task "1" -- "0..*" TaskDependency : is predecessor in
 Task "1" -- "0..*" TaskDependency : is successor in
 Task "0..1" o-- "0..*" Resource : reserves
@@ -722,7 +830,8 @@ note as AdapterNote
   Design Pattern: Adapter
   SettlementController reaches the external national settlement
   service only through SettlementAdapter, which simulates
-  approval and rejection.
+  approval and rejection. If the settlement is rejected the
+  event stays Open and the Dispatcher is alerted.
   Serves the story requirement: the external service can be
   replaced without changing the settlement logic.
 end note

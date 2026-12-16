@@ -10,6 +10,10 @@ if () then
   :Signal end of calendar month;
   |ReportController|
   :Select the completed calendar month;
+elseif () then
+  -> [other user request];
+  |Other User|
+  :Request SLA report without permission;
 else
   -> [administrator request];
   |System Administrator|
@@ -27,6 +31,8 @@ if () then
   else
     -> [otherwise];
     :Read events whose last task was completed in selected month;
+    if () then
+      -> [events found];
     fork
       :Read opening time of each event;
     fork again
@@ -35,6 +41,10 @@ if () then
     :Calculate elapsed time per event (opening to last task completion);
     :Group events by event type;
     :Calculate average elapsed time per event type;
+    else
+      -> [no events found];
+      :Prepare empty report data;
+    endif
     :Build SLA report for selected month;
     :Save the single SLA report for selected month;
   endif
@@ -52,7 +62,7 @@ else
   -> [otherwise];
   |ReportController|
   :Deny access;
-  |System Administrator|
+  |Other User|
   :Receive access denied message;
 endif
 stop

@@ -9,7 +9,8 @@ start
 
 |ReservationController|
 :Begin SQL transaction;
-:Lock required resource records (SELECT ... FOR UPDATE);
+:Lock task record and required resource records (SELECT ... FOR UPDATE);
+:Check task status, resource availability and package content;
 if () then
   -> [task is Ready AND all resources Available AND package has exactly one Field Commander];
   :Reserve all package resources;
@@ -33,9 +34,9 @@ if () then
   :Begin SQL transaction;
   :Lock task record;
   if () then
-    -> [task is Active AND caller is the assigned Field Commander AND usage data is complete];
+    -> [task is Active AND caller is the assigned Field Commander];
     :Set task status to Completed;
-    :Release reserved resources to Available;
+    :Release Reserved resources to Available (faulty equipment stays OutOfService);
     :Write audit log entry;
     :Find dependent Blocked tasks;
     while ()

@@ -31,9 +31,10 @@ entity "dependent : Task" as dep
 entity "resource : Resource" as resource
 
 note over resDao : Race condition (b): lockResources uses SELECT ... FOR UPDATE, so txB waits until txA commits. The losing task stays Ready.
+note over taskCtl : releaseAll changes only resources that are still Reserved: equipment that failed during the task stays OutOfService.
 note over sessions : broadcast sends the update to all connected clients (sendToAllClients).
 
-alt (a) successful reservation and live update to all clients
+alt (a) successful reservation and live update to all clients (sendToAllClients)
   dA -> viewA : reserve(taskId, resourceIds)
   viewA -> rcA : reserve(taskId, resourceIds)
   rcA -> netA : reservePackage(taskId, resourceIds)
@@ -61,7 +62,9 @@ alt (a) successful reservation and live update to all clients
   resA -> taskDao : commit(tx)
   resA -> server : broadcastChanges()
   server -> sessions : broadcast(RESOURCES_UPDATED)
+  sessions -> netA : handleMessageFromServer(RESOURCES_UPDATED)
   sessions -> netB : handleMessageFromServer(RESOURCES_UPDATED)
+  sessions -> netFC : handleMessageFromServer(RESOURCES_UPDATED)
   netB -> rcB : refreshAvailability()
   rcB -> netB : getAvailableDetails()
   netB --> rcB : details
@@ -85,10 +88,17 @@ else (b) race condition - two dispatchers request the same resource at the same 
   taskDao --> resA : txA
   resB -> taskDao : begin()
   taskDao --> resB : txB
+  resA -> taskDao : lockTask(txA, task1Id)
+  taskDao --> resA : task1
+  resB -> taskDao : lockTask(txB, task2Id)
+  taskDao --> resB : task2
   resA -> resDao : lockResources(txA, resourceIds)
   resDao --> resA : resources (all Available)
   resB -> resDao : lockResources(txB, resourceIds)
   resA -> resDao : reserveAll(txA, task1Id, resourceIds)
+  resA -> task : activate()
+  resA -> taskDao : save(txA, task1)
+  resA -> audit : recordReservation(txA, userA, task1, resourceIds)
   resA -> taskDao : commit(txA)
   resDao --> resB : resources (one is now Reserved)
   resB -> resource : isAvailable()
@@ -111,6 +121,7 @@ else (c) Dispatcher cancels a task
   viewA -> tcA : requestCancellationCount(viewA, taskId)
   tcA -> netA : countCancellation(taskId)
   netA -> server : handleMessageFromClient(COUNT_CANCELLATION, connA)
+  server -> server : requireRole(connA, Dispatcher)
   server -> taskCtl : countCancellation(userId, taskId)
   taskCtl -> taskDao : countCascade(taskId)
   taskDao --> taskCtl : n
@@ -122,6 +133,7 @@ else (c) Dispatcher cancels a task
   viewA -> tcA : cancelTask(viewA, taskId)
   tcA -> netA : cancelTask(taskId)
   netA -> server : handleMessageFromClient(CANCEL_TASK, connA)
+  server -> server : requireRole(connA, Dispatcher)
   server -> taskCtl : cancelTask(userId, taskId)
   taskCtl -> taskDao : begin()
   taskDao --> taskCtl : tx
@@ -157,9 +169,7 @@ else (d) Field Commander reports completion and resources are released
   taskDao --> taskCtl : task
   taskCtl -> resDao : isAssignedCommander(userId, taskId)
   resDao --> taskCtl : assigned
-  taskCtl -> resDao : hasCompleteUsageData(tx, taskId)
-  resDao --> taskCtl : usageComplete
-  alt task is Active AND assigned AND usageComplete
+  alt task is Active AND assigned
     taskCtl -> task : complete()
     taskCtl -> taskDao : save(tx, task)
     taskCtl -> resDao : releaseAll(tx, taskId)
@@ -184,7 +194,7 @@ else (d) Field Commander reports completion and resources are released
     tcFC -> cView : showCompletionSuccess(message)
   else otherwise
     taskCtl -> taskDao : rollback(tx)
-    taskCtl --> server : NOT_ACTIVE, NOT_AUTHORIZED or MISSING_USAGE_DATA
+    taskCtl --> server : NOT_ACTIVE or NOT_AUTHORIZED
     server --> netFC : CONFLICT or BAD_REQUEST
     netFC --> tcFC : error
     tcFC -> cView : showCompletionError(message)

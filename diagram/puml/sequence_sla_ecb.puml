@@ -5,6 +5,7 @@ skinparam sequenceMessageAlign center
 skinparam maxMessageSize 260
 
 actor "System Administrator" as admin
+actor "Other User" as user
 actor "Clock" as clock
 boundary "adminView : AdministratorView" as view
 control "reportClient : ReportClientController" as rcc
@@ -14,9 +15,8 @@ control "scheduler : MonthlyReportScheduler" as sched
 control "reportCtl : ReportController" as rc
 control "sla : SlaMonthlyReport" as sla
 control "reportDao : ReportDao" as reportDao
-entity "report : MonthlySlaReport" as report
 
-note over reportDao : calculate(month) averages the time from opening each event to the completion of its last task, per event type. month is the PRIMARY KEY, so only one report is saved per month.
+note over reportDao : calculate(month) averages the time from opening to last task completion per event type (empty if no events). month is the PRIMARY KEY: saveIfAbsent keeps one report per month.
 
 alt (a) end of calendar month - the report is generated automatically
   clock -> sched : run()
@@ -28,7 +28,8 @@ alt (a) end of calendar month - the report is generated automatically
   opt saved report is null
     sla -> sla : calculateRows(dao, month)
     sla -> reportDao : calculate(month)
-    reportDao -> report : <<create>> (month, averageDurations)
+    create entity "autoReport : MonthlySlaReport" as autoReport
+    reportDao -> autoReport : <<create>>
     reportDao --> sla : report
     sla -> sla : save(dao, month, rows)
     sla -> reportDao : saveIfAbsent(report)
@@ -49,7 +50,8 @@ else (b) System Administrator views the report of a selected past month
   opt saved report is null
     sla -> sla : calculateRows(dao, month)
     sla -> reportDao : calculate(month)
-    reportDao -> report : <<create>> (month, averageDurations)
+    create entity "newReport : MonthlySlaReport" as newReport
+    reportDao -> newReport : <<create>>
     reportDao --> sla : report
     sla -> sla : save(dao, month, rows)
     sla -> reportDao : saveIfAbsent(report)
@@ -61,8 +63,8 @@ else (b) System Administrator views the report of a selected past month
   net --> rcc : reportTable
   rcc --> view : report
   view -> view : displayReport(report)
-else (c) the requester is not a System Administrator
-  admin -> view : selectMonth(month)
+else (c) the requester is not a System Administrator - the server checks the role of every request
+  user -> view : selectMonth(month)
   view -> rcc : viewReport(SLA, month, onResult, onError)
   rcc -> net : getReport(SLA, month)
   net -> server : handleMessageFromClient(VIEW_REPORT, conn)

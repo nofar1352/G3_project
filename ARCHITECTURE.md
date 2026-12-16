@@ -19,27 +19,27 @@
 
 ### 2.1 Resource Package Reservation – Activity Diagram
 
-![Resource Package Reservation](diagram/ACTIVITY1.jpg)
+![Resource Package Reservation](diagram/png/activity1_reservation.png)
 
 ### 2.2 SLA Report Generation and Viewing – Activity Diagram
 
-![SLA Report Generation and Viewing](diagram/ACTIVITY2.jpg)
+![SLA Report Generation and Viewing](diagram/png/activity2_sla_report.png)
 
 ### 2.3 ECB Class Diagram
 
-![ECB Class Diagram](diagram/class_diagram_ecb.jpg)
+![ECB Class Diagram](diagram/png/class_diagram_ecb.png)
 
 ### 2.4 Resource Package Reservation – Sequence Diagram
 
-![Resource Package Reservation Sequence](diagram/sequence_reservation_ecb.jpg)
+![Resource Package Reservation Sequence](diagram/png/sequence_reservation_ecb.png)
 
 ### 2.5 SLA Report Generation and Viewing – Sequence Diagram
 
-![SLA Report Sequence](diagram/sequence_sla_ecb.jpg)
+![SLA Report Sequence](diagram/png/sequence_sla_ecb.png)
 
 ### 2.6 Package Diagram
 
-![Package Diagram](diagram/PACK.jpg)
+![Package Diagram](diagram/png/package_diagram.png)
 
 ## 3. Design Patterns
 
