@@ -9,6 +9,7 @@ import server.control.ServerEvents;
 import server.dao.DatabaseConfig;
 import server.dao.PrototypeEquipmentDao;
 
+import java.io.IOException;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -23,6 +24,7 @@ import java.util.Objects;
 public class PrototypeServer extends EnhancedServer {
 
     private final ServerEvents events;
+    private volatile boolean restartNeeded;
 
     public PrototypeServer(int port, ServerEvents events) {
         super(port);
@@ -90,5 +92,25 @@ public class PrototypeServer extends EnhancedServer {
     @Override
     protected void serverStarted() {
         events.log("Server listening on port " + getPort());
+    }
+
+    // OCSF stops accepting clients when one of them leaves in the middle of connecting.
+    // It calls this method, and then serverStopped, where the server starts listening again.
+    @Override
+    protected void listeningException(Throwable exception) {
+        events.log("A client failed to connect: " + exception.getMessage());
+        restartNeeded = true;
+    }
+
+    @Override
+    protected void serverStopped() {
+        if (restartNeeded) {
+            restartNeeded = false;
+            try {
+                listen();
+            } catch (IOException e) {
+                events.log("Server stopped listening: " + e.getMessage());
+            }
+        }
     }
 }
