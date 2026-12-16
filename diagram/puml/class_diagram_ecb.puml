@@ -1,0 +1,729 @@
+@startuml
+title Class Diagram (ECB) - CrisisSync
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam ranksep 55
+skinparam class {
+  BackgroundColor<<boundary>> #E3F2FD
+  BackgroundColor<<control>> #E8F5E9
+  BackgroundColor<<entity>> #FFF8E1
+}
+set separator none
+hide empty members
+
+' =====================================================================
+' CLIENT
+' =====================================================================
+package "javafx" {
+  abstract class Application <<(B,#90CAF9) boundary>> {
+    +start(stage : Stage) : void
+    +stop() : void
+  }
+}
+
+package "client.boundary" {
+  class ClientApp <<(B,#90CAF9) boundary>> {
+    +start(stage : Stage) : void
+    +stop() : void
+  }
+  class PrototypeConnectView <<(B,#90CAF9) boundary>> {
+    -root : BorderPane
+    -connect() : void
+    -showEquipment() : void
+    -showConnectForm(reason : String) : void
+  }
+  class LoginView <<(B,#90CAF9) boundary>> {
+    -root : Parent
+    +login(username : String, password : String, host : String, port : int) : void
+  }
+  class DispatcherView <<(B,#90CAF9) boundary>> {
+    -root : Parent
+    +reserve(taskId : int, resourceIds : List<Integer>) : void
+    +cancelTask(taskId : int) : void
+    +confirmCancel(taskId : int, confirmed : boolean) : void
+    +showResult(success : boolean) : void
+    +showConflict(message : String) : void
+    +showAvailableResources(details : List<String>) : void
+    +confirmCancellation(count : int) : void
+    +showError(message : String) : void
+  }
+  class TaskPlanningView <<(B,#90CAF9) boundary>> {
+    -root : Parent
+  }
+  class FieldCommanderView <<(B,#90CAF9) boundary>> {
+    -root : Parent
+    -complete(taskId : int) : void
+    +setBusy(busy : boolean) : void
+    +showCompletionSuccess(message : String) : void
+    +showCompletionError(message : String) : void
+    +showTasksUpdated() : void
+  }
+  class EventStatusView <<(B,#90CAF9) boundary>> {
+    -root : Parent
+    +renderStatus(status : String) : void
+  }
+  class LogisticsView <<(B,#90CAF9) boundary>> {
+    -root : Parent
+    -selected : EquipmentRow
+    -showEquipment(equipment : List<EquipmentRow>) : void
+    -update() : void
+    -showConflict(text : String) : void
+  }
+  class FieldCrewView <<(B,#90CAF9) boundary>> {
+    -root : Parent
+    +reportFailure(equipmentId : int) : void
+  }
+  class AdministratorView <<(B,#90CAF9) boundary>> {
+    -root : Parent
+    -selectMonth(month : YearMonth) : void
+    -displayReport(report : Report) : void
+    -showError(message : String) : void
+  }
+}
+
+package "client.control" {
+note as ObserverNote
+  Design Pattern: Observer
+  Each client control registers a listener on CrisisClient
+  (onTasksUpdated / onResourcesUpdated). After every committed change
+  the server pushes a message to all connected clients and the
+  listeners refresh the screens.
+  Serves the story requirement: the live status is updated on every
+  station without polling and without a manual refresh.
+end note
+  interface DispatcherDisplay <<(C,#A5D6A7) control>> {
+    +showResult(success : boolean) : void
+    +showConflict(message : String) : void
+    +showAvailableResources(details : List<String>) : void
+    +confirmCancellation(count : int) : void
+    +showError(message : String) : void
+  }
+  interface FieldCommanderDisplay <<(C,#A5D6A7) control>> {
+    +setBusy(busy : boolean) : void
+    +showCompletionSuccess(message : String) : void
+    +showCompletionError(message : String) : void
+    +showTasksUpdated() : void
+  }
+  class ClientSessionController <<(C,#A5D6A7) control>> {
+    -client : CrisisClient
+    +connect(host : String, port : int) : void
+    +login(username : String, password : String) : void
+    +disconnect() : void
+  }
+  class ReservationClientController <<(C,#A5D6A7) control>> {
+    -view : DispatcherDisplay
+    +reserve(taskId : int, resourceIds : List<Integer>) : void
+    +allocate(taskId : int, criterion : String) : void
+    +replace(taskId : int, failedId : int, replacementId : int) : void
+    +refreshAvailability() : void
+    +handleConflict(message : String) : void
+    +handleSuccess() : void
+  }
+  class TaskClientController <<(C,#A5D6A7) control>> {
+    -commanderView : FieldCommanderDisplay
+    +completeTask(taskId : int) : void
+    +requestCancellationCount(view : DispatcherDisplay, taskId : int) : void
+    +cancelTask(view : DispatcherDisplay, taskId : int) : void
+    +updateUsage(taskId : int, usageId : int, usageHours : BigDecimal, consumableCost : BigDecimal) : void
+  }
+  class TaskPlanningClientController <<(C,#A5D6A7) control>> {
+    +createTask(eventId : int, name : String, minutes : int, requirements : Map<String, Integer>, predecessorIds : List<Integer>) : void
+    +changeDependencies(taskId : int, predecessorIds : List<Integer>) : void
+  }
+  class EventClientController <<(C,#A5D6A7) control>> {
+    -currentEventId : int
+    +openEvent(name : String, type : EventType, location : String, latitude : Double, longitude : Double) : void
+    +cancelEvent(eventId : int) : void
+    +closeEvent(eventId : int) : void
+    +handleUpdate(status : String) : void
+  }
+  class ResourceClientController <<(C,#A5D6A7) control>> {
+    -client : CrisisClient
+    +loadEquipment() : void
+    +updateEquipment(id : int, status : String, stationId : int, expectedVersion : int) : void
+    +subscribeToUpdates() : void
+    +reportFailure(id : int) : void
+    +updateCrewAvailability(crewMemberId : int, available : boolean) : void
+  }
+  class EquipmentRow <<(C,#A5D6A7) control>> {
+    -id : int
+    -type : String
+    -stationId : int
+    -status : String
+    -engineHours : int
+    -version : int
+    -lastUpdate : String
+  }
+  class ReportClientController <<(C,#A5D6A7) control>> {
+    +viewReport(name : String, month : YearMonth, onResult : Consumer<Report>, onError : Consumer<String>) : void
+  }
+  class AdministrationClientController <<(C,#A5D6A7) control>> {
+    +saveAccount(id : Integer, username : String, password : String, role : String, crewMemberId : Integer, onSaved : Consumer<Integer>) : void
+    +findEvents(from : LocalDate, to : LocalDate, type : String, status : String, onResult : Consumer<List<EventRow>>) : void
+    +loadHistory(eventId : int, onResult : Consumer<String>) : void
+  }
+  class AuditClientController <<(C,#A5D6A7) control>> {
+    +loadAuditLog() : void
+  }
+}
+
+package "client" {
+  class CrisisClient <<(C,#A5D6A7) control>> {
+    +login(username : String, password : String) : CompletableFuture<LoginResponse>
+    +getAllEquipment() : CompletableFuture<List<Equipment>>
+    +updateEquipment(id : int, status : ResourceStatus, stationId : int, expectedVersion : int) : CompletableFuture<Void>
+    +getAvailableDetails() : CompletableFuture<List<String>>
+    +reservePackage(taskId : int, resourceIds : List<Integer>) : CompletableFuture<Boolean>
+    +completeTask(taskId : int) : CompletableFuture<Void>
+    +countCancellation(taskId : int) : CompletableFuture<Integer>
+    +cancelTask(taskId : int) : CompletableFuture<Integer>
+    +getReport(name : String, month : YearMonth) : CompletableFuture<ReportTable>
+    +getAuditLog(limit : int) : CompletableFuture<List<AuditLogEntry>>
+    +onTasksUpdated(listener : Runnable) : void
+    +onResourcesUpdated(listener : Runnable) : void
+  }
+}
+
+package "ocsf" {
+  abstract class AbstractClient <<(C,#A5D6A7) control>> {
+    -host : String
+    -port : int
+    +openConnection() : void
+    +closeConnection() : void
+    +sendToServer(msg : Object) : void
+    #handleMessageFromServer(msg : Object) : void
+  }
+  abstract class AbstractServer <<(C,#A5D6A7) control>> {
+    -port : int
+    +listen() : void
+    +sendToAllClients(msg : Object) : void
+    #handleMessageFromClient(msg : Object, client : ConnectionToClient) : void
+  }
+  class ConnectionToClient <<(C,#A5D6A7) control>> {
+    +sendToClient(msg : Object) : void
+    +getInetAddress() : InetAddress
+  }
+}
+
+package "ocsfplus" {
+  class EnhancedClient <<(C,#A5D6A7) control>> {
+    +connect() : void
+    +disconnect() : void
+    +sendRequest(action : Enum, payload : Serializable) : CompletableFuture<MessageEnvelope>
+    +onPush(action : Enum, listener : Consumer<MessageEnvelope>) : void
+    #handleMessageFromServer(msg : Object) : void
+  }
+  abstract class EnhancedServer <<(C,#A5D6A7) control>> {
+    #registerHandler(action : Enum, handler : RequestHandler) : void
+    #onClientConnected(clientId : String, client : ConnectionToClient) : void
+    #onClientDisconnected(clientId : String, client : ConnectionToClient, reason : String) : void
+  }
+  class ClientSessionManager <<(C,#A5D6A7) control>> {
+    +registerClient(client : ConnectionToClient) : String
+    +broadcast(message : MessageEnvelope) : int
+  }
+}
+
+' =====================================================================
+' SERVER
+' =====================================================================
+
+package "server" {
+note as PrototypeNote
+  Assignment 2 prototype
+  PrototypeConnectView, LogisticsView, ClientSessionController,
+  ResourceClientController, CrisisClient, PrototypeServer,
+  PrototypeEquipmentDao, ServerMonitorView and
+  ServerMonitorController are implemented in the prototype.
+end note
+  class PrototypeServer <<(C,#A5D6A7) control>> {
+    -events : ServerEvents
+    -handleRead(request : MessageEnvelope, client : ConnectionToClient) : MessageEnvelope
+    -handleUpdate(request : MessageEnvelope, client : ConnectionToClient) : MessageEnvelope
+    #onClientConnected(clientId : String, client : ConnectionToClient) : void
+    #onClientDisconnected(clientId : String, client : ConnectionToClient, reason : String) : void
+  }
+  class CrisisServer <<(C,#A5D6A7) control>> {
+    -events : ServerEvents
+    -requireRole(client : ConnectionToClient, role : UserRole) : int
+    -broadcastChanges() : void
+    -handleLogin(request : MessageEnvelope, client : ConnectionToClient) : MessageEnvelope
+    -handleReservePackage(request : MessageEnvelope, client : ConnectionToClient) : MessageEnvelope
+    -handleCompleteTask(request : MessageEnvelope, client : ConnectionToClient) : MessageEnvelope
+    -handleCancelTask(request : MessageEnvelope, client : ConnectionToClient) : MessageEnvelope
+    #onClientConnected(clientId : String, client : ConnectionToClient) : void
+    #onClientDisconnected(clientId : String, client : ConnectionToClient, reason : String) : void
+  }
+}
+
+package "server.boundary" {
+  class ServerApp <<(B,#90CAF9) boundary>> {
+    +start(stage : Stage) : void
+    +stop() : void
+  }
+  class ServerMonitorView <<(B,#90CAF9) boundary>> {
+    -root : Parent
+    +displayConnections(clients : List<String>) : void
+    +displayLogs(logs : List<String>) : void
+  }
+}
+
+package "server.control" {
+note as StrategyNote
+  Design Pattern: Strategy
+  AllocationController selects resources through an
+  AllocationStrategy; ClosestAvailableStrategy is one criterion.
+  Serves the story requirement: new criteria for automatic
+  allocation can be added without changing the controller.
+end note
+  interface ServerEvents <<(C,#A5D6A7) control>> {
+    +clientConnected(clientId : String, ip : String, hostName : String) : void
+    +clientDisconnected(clientId : String) : void
+    +log(line : String) : void
+  }
+  class ServerMonitorController <<(C,#A5D6A7) control>> {
+    -logs : List<String>
+    +clientConnected(clientId : String, ip : String, hostName : String) : void
+    +clientDisconnected(clientId : String) : void
+    +log(line : String) : void
+  }
+  class AuthenticationController <<(C,#A5D6A7) control>> {
+    +authenticate(username : String, password : String) : UserAccount
+    +authorize(userId : int, role : UserRole) : boolean
+  }
+  class AccountController <<(C,#A5D6A7) control>> {
+    +listAccounts(role : UserRole) : List<AccountSummary>
+    +saveAccount(role : UserRole, administratorId : int, account : AccountRequest) : int
+  }
+  class ReservationController <<(C,#A5D6A7) control>> {
+    +reserve(userId : int, taskId : int, resourceIds : List<Integer>) : boolean
+    +replaceResource(userId : int, taskId : int, failedResourceId : int, replacementId : int) : boolean
+    +validatePackage(task : Task, resources : List<Resource>) : boolean
+  }
+  class AllocationController <<(C,#A5D6A7) control>> {
+    -strategy : AllocationStrategy
+    +allocate(userId : int, taskId : int, criterion : String) : boolean
+  }
+  abstract class AllocationStrategy <<(C,#A5D6A7) control>> {
+    +{abstract} selectResources(task : Task, candidates : List<Resource>) : List<Integer>
+  }
+  class ClosestAvailableStrategy <<(C,#A5D6A7) control>> {
+    +selectResources(task : Task, candidates : List<Resource>) : List<Integer>
+  }
+  class TaskController <<(C,#A5D6A7) control>> {
+    +completeTask(userId : int, taskId : int) : CompletionResult
+    +countCancellation(userId : int, taskId : int) : int
+    +cancelTask(userId : int, taskId : int) : int
+  }
+  enum CompletionResult <<control>> {
+    COMPLETED
+    NOT_FOUND
+    NOT_ACTIVE
+    NOT_AUTHORIZED
+    MISSING_USAGE_DATA
+  }
+  class TaskPlanningController <<(C,#A5D6A7) control>> {
+    +createTask(userId : int, eventId : int, name : String, duration : Duration, requirements : List<String>, predecessorIds : List<Integer>) : int
+    +changeDependencies(userId : int, taskId : int, predecessorIds : List<Integer>) : TaskStatus
+  }
+  class EventController <<(C,#A5D6A7) control>> {
+    +openEvent(userId : int, name : String, type : EventType, location : String) : Event
+    +cancelEvent(userId : int, eventId : int) : void
+    +closeEvent(userId : int, eventId : int) : boolean
+  }
+  class HistoryController <<(C,#A5D6A7) control>> {
+    +listEvents(role : UserRole, filter : EventFilter) : List<EventSummary>
+    +getHistory(role : UserRole, eventId : int) : EventHistory
+  }
+  class ResourceController <<(C,#A5D6A7) control>> {
+    +updateStatus(userId : int, id : int, status : ResourceStatus) : void
+    +moveEquipment(userId : int, id : int, stationId : int) : void
+    +updateEquipment(userId : int, id : int, status : ResourceStatus, stationId : int, expectedVersion : int) : boolean
+    +reportFailure(userId : int, id : int) : Integer
+  }
+  class ReportController <<(C,#A5D6A7) control>> {
+    -reports : List<MonthlyReport>
+    +view(role : UserRole, name : String, month : YearMonth) : ReportTable
+    +generateAll(month : YearMonth) : void
+  }
+  abstract class MonthlyReport <<(C,#A5D6A7) control>> {
+    -name : String
+    +generate(dao : ReportDao, month : YearMonth) : ReportTable
+    #findSaved(dao : ReportDao, month : YearMonth) : List<Row>
+    #{abstract} calculateRows(dao : ReportDao, month : YearMonth) : List<Row>
+    #save(dao : ReportDao, month : YearMonth, rows : List<Row>) : void
+  }
+  class SlaMonthlyReport <<(C,#A5D6A7) control>> {
+    #findSaved(dao : ReportDao, month : YearMonth) : List<Row>
+    #calculateRows(dao : ReportDao, month : YearMonth) : List<Row>
+    #save(dao : ReportDao, month : YearMonth, rows : List<Row>) : void
+  }
+  class UtilizationMonthlyReport <<(C,#A5D6A7) control>> {
+    #calculateRows(dao : ReportDao, month : YearMonth) : List<Row>
+  }
+  class MonthlyReportScheduler <<(C,#A5D6A7) control>> {
+    -completed : YearMonth
+    +start() : void
+    -run() : void
+  }
+  class SettlementController <<(C,#A5D6A7) control>> {
+    +settle(eventId : int) : String
+    +calculateCosts(eventId : int) : BigDecimal
+  }
+  class SettlementAdapter <<(C,#A5D6A7) control>> {
+    +submit(amount : BigDecimal) : String
+  }
+  class AuditController <<(C,#A5D6A7) control>> {
+    +record(tx : Connection, userId : int, action : String, entityType : String, entityId : int) : void
+    +recordReservation(tx : Connection, userId : int, task : Task, resourceIds : List<Integer>) : void
+    +getRecentEntries(userId : int, limit : int) : List<AuditLogEntry>
+  }
+}
+
+package "server.dao" {
+  class PrototypeEquipmentDao <<(C,#A5D6A7) control>> {
+    -connection : Connection
+    +findAll() : List<Equipment>
+    +update(id : int, status : ResourceStatus, stationId : int, expectedVersion : int) : boolean
+  }
+  class TaskDao <<(C,#A5D6A7) control>> {
+    -connection : Connection
+    +begin() : Connection
+    +commit(tx : Connection) : void
+    +rollback(tx : Connection) : void
+    +lockTask(tx : Connection, taskId : int) : Task
+    +save(tx : Connection, task : Task) : void
+    +findDependents(tx : Connection, taskId : int) : List<Task>
+    +allPredecessorsCompleted(tx : Connection, taskId : int) : boolean
+    +findCascade(tx : Connection, taskId : int) : List<Task>
+    +countCascade(taskId : int) : int
+  }
+  class ResourceDao <<(C,#A5D6A7) control>> {
+    -connection : Connection
+    +lockResources(tx : Connection, resourceIds : List<Integer>) : List<Resource>
+    +reserveAll(tx : Connection, taskId : int, resourceIds : List<Integer>) : void
+    +releaseAll(tx : Connection, taskId : int) : void
+    +isAssignedCommander(userId : int, taskId : int) : boolean
+    +hasCompleteUsageData(tx : Connection, taskId : int) : boolean
+    +findAvailable() : List<Resource>
+  }
+  class EventDao <<(C,#A5D6A7) control>> {
+    -connection : Connection
+    +findById(eventId : int) : Event
+    +save(event : Event) : void
+    +allTasksFinal(eventId : int) : boolean
+  }
+  class HistoryDao <<(C,#A5D6A7) control>> {
+    -connection : Connection
+    +findEvents(filter : EventFilter) : List<EventSummary>
+    +findTimeline(eventId : int) : List<String>
+  }
+  class ReportDao <<(C,#A5D6A7) control>> {
+    -db : Connection
+    +findByMonth(month : YearMonth) : MonthlySlaReport
+    +calculate(month : YearMonth) : MonthlySlaReport
+    +saveIfAbsent(report : MonthlySlaReport) : MonthlySlaReport
+    +calculateUtilization(month : YearMonth) : UtilizationReport
+  }
+  class UserAccountDao <<(C,#A5D6A7) control>> {
+    -db : Connection
+    +findByUsername(username : String) : UserAccount
+  }
+  class AuditLogDao <<(C,#A5D6A7) control>> {
+    -connection : Connection
+    +insert(tx : Connection, entry : AuditLogEntry) : void
+    +findRecent(limit : int) : List<AuditLogEntry>
+  }
+}
+
+package "java.sql" {
+  interface Connection <<(C,#A5D6A7) control>> {
+    +setAutoCommit(autoCommit : boolean) : void
+    +prepareStatement(sql : String) : PreparedStatement
+    +commit() : void
+    +rollback() : void
+  }
+}
+
+' =====================================================================
+' COMMON ENTITIES
+' =====================================================================
+package "common.entity" {
+  class Event <<(E,#FFE082) entity>> {
+    -id : int
+    -name : String
+    -type : EventType
+    -location : String
+    -openedAt : LocalDateTime
+    -closedAt : LocalDateTime
+    -cancelledAt : LocalDateTime
+    -status : EventStatus
+    +allTasksFinal() : boolean
+    +cancel() : void
+    +close() : void
+  }
+  class Task <<(E,#FFE082) entity>> {
+    -id : int
+    -name : String
+    -estimatedDuration : Duration
+    -status : TaskStatus
+    -version : int
+    -startedAt : LocalDateTime
+    -completedAt : LocalDateTime
+    +activate() : void
+    +complete() : void
+    +cancel() : void
+    +markReady() : void
+    +isTerminal() : boolean
+  }
+  class TaskDependency <<(E,#FFE082) entity>> {
+    -predecessorTaskId : int
+    -successorTaskId : int
+  }
+  class ResourcePackage <<(E,#FFE082) entity>> {
+    -taskId : int
+    -requirements : List<String>
+    +matches(resources : List<Resource>) : boolean
+  }
+  abstract class Resource <<(E,#FFE082) entity>> {
+    -id : int
+    -currentStationId : int
+    -status : ResourceStatus
+    -version : int
+    +isAvailable() : boolean
+  }
+  class Equipment <<(E,#FFE082) entity>> {
+    -equipmentType : EquipmentType
+    -engineHours : int
+    -lastStatusUpdate : LocalDateTime
+  }
+  class CrewMember <<(E,#FFE082) entity>> {
+    -fullName : String
+    -crewRole : CrewRole
+    -availability : ResourceStatus
+    +isAvailable() : boolean
+  }
+  class UserAccount <<(E,#FFE082) entity>> {
+    -id : int
+    -username : String
+    -passwordHash : String
+    -role : UserRole
+  }
+  class AuditLogEntry <<(E,#FFE082) entity>> {
+    -timestamp : LocalDateTime
+    -userId : int
+    -action : String
+    -entityType : String
+    -entityId : int
+  }
+  class MonthlySlaReport <<(E,#FFE082) entity>> {
+    -month : YearMonth
+    -averageDurations : Map<EventType, Double>
+  }
+  class UtilizationReport <<(E,#FFE082) entity>> {
+    -month : YearMonth
+    -lines : List<Line>
+  }
+  enum TaskStatus <<entity>> {
+    Blocked
+    Ready
+    Active
+    Completed
+    Cancelled
+  }
+  enum ResourceStatus <<entity>> {
+    Available
+    Reserved
+    OutOfService
+    Unavailable
+  }
+  enum EventStatus <<entity>> {
+    Open
+    Closed
+    Cancelled
+  }
+  enum EventType <<entity>> {
+    StructureCollapse
+    Fire
+    TrafficAccident
+    HazmatLeak
+    NaturalDisaster
+  }
+  enum EquipmentType <<entity>> {
+    Ambulance
+    FireTruck
+    Bulldozer
+    DecontaminationTent
+    Generator
+  }
+  enum CrewRole <<entity>> {
+    Paramedic
+    MechanicalEngineeringOperator
+    Firefighter
+    HazmatExpert
+    Rescuer
+    FieldCommander
+  }
+  enum UserRole <<entity>> {
+    Administrator
+    LogisticsOfficer
+    Dispatcher
+    FieldCommander
+    FieldCrewMember
+  }
+}
+
+' =====================================================================
+' GENERALIZATION  (the only arrow in this diagram)
+' =====================================================================
+ClientApp --|> Application
+ServerApp --|> Application
+EnhancedClient --|> AbstractClient
+CrisisClient --|> EnhancedClient
+EnhancedServer --|> AbstractServer
+CrisisServer --|> EnhancedServer
+PrototypeServer --|> EnhancedServer
+ClosestAvailableStrategy --|> AllocationStrategy
+SlaMonthlyReport --|> MonthlyReport
+UtilizationMonthlyReport --|> MonthlyReport
+ServerMonitorController --|> ServerEvents
+DispatcherView --|> DispatcherDisplay
+FieldCommanderView --|> FieldCommanderDisplay
+Equipment --|> Resource
+CrewMember --|> Resource
+
+' =====================================================================
+' CLIENT ASSOCIATIONS  (boundary -- control only)
+' =====================================================================
+ClientApp "1" -- "1" ClientSessionController : opens screens for
+PrototypeConnectView "1" -- "1" ClientSessionController : connects through
+LoginView "1" -- "1" ClientSessionController : submits to
+DispatcherView "1" -- "1" ReservationClientController : sends reservations to
+TaskPlanningView "1" -- "1" TaskPlanningClientController : plans tasks through
+EventStatusView "1" -- "1" EventClientController : is refreshed by
+FieldCommanderView "1" -- "1" TaskClientController : reports completion to
+LogisticsView "1" -- "1" ResourceClientController : updates equipment through
+LogisticsView "1" -- "0..*" EquipmentRow : displays
+FieldCrewView "1" -- "1" ResourceClientController : reports failures to
+AdministratorView "1" -- "1" ReportClientController : requests reports from
+AdministratorView "1" -- "1" AdministrationClientController : manages accounts through
+AdministratorView "1" -- "1" AuditClientController : views history through
+
+ReservationClientController "1" -- "1" DispatcherDisplay : notifies
+TaskClientController "1" -- "0..1" DispatcherDisplay : notifies
+TaskClientController "1" -- "0..1" FieldCommanderDisplay : notifies
+ResourceClientController "1" -- "0..*" EquipmentRow : builds
+
+ClientSessionController "1" -- "0..1" CrisisClient : connects
+ReservationClientController "1" -- "1" CrisisClient : sends through
+TaskClientController "1" -- "1" CrisisClient : sends through
+TaskPlanningClientController "1" -- "1" CrisisClient : sends through
+EventClientController "1" -- "1" CrisisClient : sends through
+ResourceClientController "1" -- "1" CrisisClient : sends through
+ReportClientController "1" -- "1" CrisisClient : sends through
+AdministrationClientController "1" -- "1" CrisisClient : sends through
+AuditClientController "1" -- "1" CrisisClient : sends through
+
+' =====================================================================
+' NETWORK
+' =====================================================================
+CrisisClient "0..*" -- "1" CrisisServer : communicates over OCSF with
+CrisisClient "0..*" -- "1" PrototypeServer : communicates over OCSF with
+AbstractServer "1" o-- "0..*" ConnectionToClient : manages
+EnhancedServer "1" *-- "1" ClientSessionManager : owns
+ServerApp "1" -- "1" ServerMonitorController : shows the monitor of
+ServerMonitorView "1" -- "1" ServerMonitorController : displays data of
+CrisisServer "1" -- "1" ServerEvents : reports to
+PrototypeServer "1" -- "1" ServerEvents : reports to
+
+' =====================================================================
+' SERVER ASSOCIATIONS
+' =====================================================================
+CrisisServer "1" -- "1" AuthenticationController : dispatches to
+CrisisServer "1" -- "1" AccountController : dispatches to
+CrisisServer "1" -- "1" ReservationController : dispatches to
+CrisisServer "1" -- "1" AllocationController : dispatches to
+CrisisServer "1" -- "1" TaskController : dispatches to
+CrisisServer "1" -- "1" TaskPlanningController : dispatches to
+CrisisServer "1" -- "1" EventController : dispatches to
+CrisisServer "1" -- "1" HistoryController : dispatches to
+CrisisServer "1" -- "1" ResourceController : dispatches to
+CrisisServer "1" -- "1" ReportController : dispatches to
+CrisisServer "1" -- "1" AuditController : dispatches to
+CrisisServer "1" -- "1" MonthlyReportScheduler : starts
+
+AllocationController "1" o-- "1" AllocationStrategy : selects with
+AllocationController "1" -- "1" ReservationController : reserves through
+TaskController "1" -- "0..*" CompletionResult : returns
+MonthlyReportScheduler "1" -- "1" ReportController : triggers
+ReportController "1" o-- "1..*" MonthlyReport : generates
+EventController "1" -- "1" SettlementController : settles through
+SettlementController "1" o-- "1" SettlementAdapter : submits through
+
+PrototypeServer "1" -- "1" PrototypeEquipmentDao : reads and updates through
+AuthenticationController "1" -- "1" UserAccountDao : uses
+AccountController "1" -- "1" UserAccountDao : uses
+AccountController "1" -- "1" AuditController : records with
+ReservationController "1" -- "1" TaskDao : uses
+ReservationController "1" -- "1" ResourceDao : uses
+ReservationController "1" -- "1" AuditController : records with
+TaskController "1" -- "1" TaskDao : uses
+TaskController "1" -- "1" ResourceDao : uses
+TaskController "1" -- "1" AuditController : records with
+TaskPlanningController "1" -- "1" TaskDao : uses
+TaskPlanningController "1" -- "1" AuditController : records with
+EventController "1" -- "1" EventDao : uses
+EventController "1" -- "1" AuditController : records with
+HistoryController "1" -- "1" HistoryDao : uses
+ResourceController "1" -- "1" ResourceDao : uses
+ReportController "1" -- "1" ReportDao : uses
+MonthlyReport "0..*" -- "1" ReportDao : reads and saves through
+AuditController "1" -- "1" AuditLogDao : uses
+
+PrototypeEquipmentDao "0..*" -- "1" Connection : executes SQL through
+TaskDao "0..*" -- "1" Connection : executes SQL through
+ResourceDao "0..*" -- "1" Connection : executes SQL through
+EventDao "0..*" -- "1" Connection : executes SQL through
+HistoryDao "0..*" -- "1" Connection : executes SQL through
+ReportDao "0..*" -- "1" Connection : executes SQL through
+UserAccountDao "0..*" -- "1" Connection : executes SQL through
+AuditLogDao "0..*" -- "1" Connection : executes SQL through
+
+PrototypeEquipmentDao "1" -- "0..*" Equipment : persists
+TaskDao "1" -- "0..*" Task : persists
+ResourceDao "1" -- "0..*" Resource : persists
+EventDao "1" -- "0..*" Event : persists
+ReportDao "1" -- "0..*" MonthlySlaReport : persists
+ReportDao "1" -- "0..*" UtilizationReport : calculates
+UserAccountDao "1" -- "0..*" UserAccount : persists
+AuditLogDao "1" -- "0..*" AuditLogEntry : persists
+
+' =====================================================================
+' ENTITY ASSOCIATIONS
+' =====================================================================
+Event "1" *-- "0..*" Task : contains
+Task "1" *-- "1" ResourcePackage : requires
+Task "1" -- "0..*" TaskDependency : is predecessor in
+Task "1" -- "0..*" TaskDependency : is successor in
+Task "0..1" o-- "0..*" Resource : reserves
+CrewMember "0..1" -- "0..1" UserAccount : logs in as
+Task "0..*" -- "1" TaskStatus : has status
+Resource "0..*" -- "1" ResourceStatus : has status
+Event "0..*" -- "1" EventStatus : has status
+Event "0..*" -- "1" EventType : is of type
+Equipment "0..*" -- "1" EquipmentType : is of type
+CrewMember "0..*" -- "1" CrewRole : has role
+UserAccount "0..*" -- "1" UserRole : has role
+
+' =====================================================================
+' DESIGN PATTERNS (visible notes)
+' =====================================================================
+note as AdapterNote
+  Design Pattern: Adapter
+  SettlementController reaches the external national settlement
+  service only through SettlementAdapter, which simulates
+  approval and rejection.
+  Serves the story requirement: the external service can be
+  replaced without changing the settlement logic.
+end note
+@enduml

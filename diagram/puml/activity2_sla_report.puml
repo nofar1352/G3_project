@@ -1,0 +1,59 @@
+@startuml
+title Activity 2 - Generate and View SLA Compliance Report
+skinparam wrapWidth 260
+
+|ReportController|
+start
+if () then
+  -> [month-end trigger];
+  |Clock|
+  :Signal end of calendar month;
+  |ReportController|
+  :Select the completed calendar month;
+else
+  -> [administrator request];
+  |System Administrator|
+  :Open management reports;
+  :Select a past month;
+  :Request SLA report;
+endif
+|ReportController|
+if () then
+  -> [month-end trigger OR requester is System Administrator];
+  :Check for a saved report of the selected month;
+  if () then
+    -> [SLA report already saved for selected month];
+    :Load saved SLA report;
+  else
+    -> [otherwise];
+    :Read events whose last task was completed in selected month;
+    fork
+      :Read opening time of each event;
+    fork again
+      :Read completion time of the last task of each event;
+    end fork
+    :Calculate elapsed time per event (opening to last task completion);
+    :Group events by event type;
+    :Calculate average elapsed time per event type;
+    :Build SLA report for selected month;
+    :Save the single SLA report for selected month;
+  endif
+  if () then
+    -> [administrator request];
+    :Send SLA report to System Administrator;
+    |System Administrator|
+    :View SLA report for selected month;
+  else
+    -> [month-end trigger];
+    |ReportController|
+    :Keep the saved report for later viewing;
+  endif
+else
+  -> [otherwise];
+  |ReportController|
+  :Deny access;
+  |System Administrator|
+  :Receive access denied message;
+endif
+stop
+@enduml

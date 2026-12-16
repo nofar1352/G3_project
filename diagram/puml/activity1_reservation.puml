@@ -1,0 +1,78 @@
+@startuml
+title Activity 1 - Reserve Resource Package, Complete Task and Release Resources
+skinparam wrapWidth 260
+
+|Dispatcher|
+start
+:Select a Ready task;
+:Request reservation of its resource package;
+
+|ReservationController|
+:Begin SQL transaction;
+:Lock required resource records (SELECT ... FOR UPDATE);
+if () then
+  -> [task is Ready AND all resources Available AND package has exactly one Field Commander];
+  :Reserve all package resources;
+  :Set task status to Active;
+  :Write audit log entry;
+  :Commit transaction;
+  fork
+    :Send reservation success message;
+    |Dispatcher|
+    :Receive success confirmation;
+  fork again
+    |ReservationController|
+    :Broadcast updated availability to all connected clients;
+  end fork
+
+  |Field Commander|
+  :Perform task in the field;
+  :Report task completion;
+
+  |TaskController|
+  :Begin SQL transaction;
+  :Lock task record;
+  if () then
+    -> [task is Active AND caller is the assigned Field Commander AND usage data is complete];
+    :Set task status to Completed;
+    :Release reserved resources to Available;
+    :Write audit log entry;
+    :Find dependent Blocked tasks;
+    while ()
+      -> [more dependent tasks];
+      :Select next dependent task;
+      if () then
+        -> [all predecessors Completed];
+        :Set dependent task status to Ready;
+      else
+        -> [otherwise];
+        :Keep dependent task Blocked;
+      endif
+    endwhile
+    -> [no more dependent tasks];
+    :Commit transaction;
+    fork
+      :Send completion confirmation;
+      |Field Commander|
+      :Receive completion confirmation;
+    fork again
+      |TaskController|
+      :Broadcast updated task and resource status to all clients;
+    end fork
+  else
+    -> [otherwise];
+    :Rollback transaction;
+    :Reject completion request;
+    |Field Commander|
+    :Receive rejection message;
+  endif
+else
+  -> [otherwise];
+  |ReservationController|
+  :Rollback transaction;
+  :Send conflict message with current availability;
+  |Dispatcher|
+  :Display conflict message and refreshed availability;
+endif
+stop
+@enduml

@@ -1,0 +1,193 @@
+@startuml
+title Sequence 1 - Reserve Resource Package (incl. Race Condition), Cancel Task, Complete Task
+autonumber
+skinparam sequenceMessageAlign center
+skinparam maxMessageSize 260
+
+actor "Dispatcher A" as dA
+actor "Dispatcher B" as dB
+actor "Field Commander" as fc
+boundary "viewA : DispatcherView" as viewA
+boundary "viewB : DispatcherView" as viewB
+boundary "commanderView : FieldCommanderView" as cView
+control "rcA : ReservationClientController" as rcA
+control "rcB : ReservationClientController" as rcB
+control "tcA : TaskClientController" as tcA
+control "tcFC : TaskClientController" as tcFC
+control "netA : CrisisClient" as netA
+control "netB : CrisisClient" as netB
+control "netFC : CrisisClient" as netFC
+control "server : CrisisServer" as server
+control "sessions : ClientSessionManager" as sessions
+control "resA : ReservationController" as resA
+control "resB : ReservationController" as resB
+control "taskCtl : TaskController" as taskCtl
+control "audit : AuditController" as audit
+control "taskDao : TaskDao" as taskDao
+control "resourceDao : ResourceDao" as resDao
+control "auditDao : AuditLogDao" as auditDao
+entity "task : Task" as task
+entity "dependent : Task" as dep
+entity "resource : Resource" as resource
+
+note over resDao : Race condition (b): lockResources uses SELECT ... FOR UPDATE, so txB waits until txA commits. The losing task stays Ready.
+note over sessions : broadcast sends the update to all connected clients (sendToAllClients).
+
+alt (a) successful reservation and live update to all clients
+  dA -> viewA : reserve(taskId, resourceIds)
+  viewA -> rcA : reserve(taskId, resourceIds)
+  rcA -> netA : reservePackage(taskId, resourceIds)
+  netA -> server : handleMessageFromClient(RESERVE_PACKAGE, connA)
+  server -> server : requireRole(connA, Dispatcher)
+  server -> resA : reserve(userId, taskId, resourceIds)
+  resA -> taskDao : begin()
+  taskDao --> resA : tx
+  resA -> taskDao : lockTask(tx, taskId)
+  taskDao --> resA : task
+  resA -> resDao : lockResources(tx, resourceIds)
+  resDao --> resA : resources
+  loop for each resource
+    resA -> resource : isAvailable()
+    resource --> resA : true
+  end
+  resA -> resA : validatePackage(task, resources)
+  resA -> resDao : reserveAll(tx, taskId, resourceIds)
+  resA -> task : activate()
+  resA -> taskDao : save(tx, task)
+  resA -> audit : recordReservation(tx, userId, task, resourceIds)
+  create entity "entry : AuditLogEntry" as entry
+  audit -> entry : <<create>>
+  audit -> auditDao : insert(tx, entry)
+  resA -> taskDao : commit(tx)
+  resA -> server : broadcastChanges()
+  server -> sessions : broadcast(RESOURCES_UPDATED)
+  sessions -> netB : handleMessageFromServer(RESOURCES_UPDATED)
+  netB -> rcB : refreshAvailability()
+  rcB -> netB : getAvailableDetails()
+  netB --> rcB : details
+  rcB -> viewB : showAvailableResources(details)
+  resA --> server : true
+  server --> netA : OK(true)
+  netA --> rcA : true
+  rcA -> viewA : showResult(true)
+else (b) race condition - two dispatchers request the same resource at the same moment
+  dA -> viewA : reserve(task1Id, resourceIds)
+  dB -> viewB : reserve(task2Id, resourceIds)
+  viewA -> rcA : reserve(task1Id, resourceIds)
+  viewB -> rcB : reserve(task2Id, resourceIds)
+  rcA -> netA : reservePackage(task1Id, resourceIds)
+  rcB -> netB : reservePackage(task2Id, resourceIds)
+  netA -> server : handleMessageFromClient(RESERVE_PACKAGE, connA)
+  netB -> server : handleMessageFromClient(RESERVE_PACKAGE, connB)
+  server -> resA : reserve(userA, task1Id, resourceIds)
+  server -> resB : reserve(userB, task2Id, resourceIds)
+  resA -> taskDao : begin()
+  taskDao --> resA : txA
+  resB -> taskDao : begin()
+  taskDao --> resB : txB
+  resA -> resDao : lockResources(txA, resourceIds)
+  resDao --> resA : resources (all Available)
+  resB -> resDao : lockResources(txB, resourceIds)
+  resA -> resDao : reserveAll(txA, task1Id, resourceIds)
+  resA -> taskDao : commit(txA)
+  resDao --> resB : resources (one is now Reserved)
+  resB -> resource : isAvailable()
+  resource --> resB : false
+  resB -> taskDao : rollback(txB)
+  resA -> server : broadcastChanges()
+  server -> sessions : broadcast(RESOURCES_UPDATED)
+  resA --> server : true
+  server --> netA : OK(true)
+  netA --> rcA : true
+  rcA -> viewA : showResult(true)
+  resB --> server : false
+  server --> netB : CONFLICT(message)
+  netB --> rcB : false
+  rcB -> rcB : handleConflict(message)
+  rcB -> viewB : showConflict(message)
+  rcB -> rcB : refreshAvailability()
+else (c) Dispatcher cancels a task
+  dA -> viewA : cancelTask(taskId)
+  viewA -> tcA : requestCancellationCount(viewA, taskId)
+  tcA -> netA : countCancellation(taskId)
+  netA -> server : handleMessageFromClient(COUNT_CANCELLATION, connA)
+  server -> taskCtl : countCancellation(userId, taskId)
+  taskCtl -> taskDao : countCascade(taskId)
+  taskDao --> taskCtl : n
+  taskCtl --> server : n
+  server --> netA : OK(n)
+  netA --> tcA : n
+  tcA -> viewA : confirmCancellation(n)
+  dA -> viewA : confirmCancel(taskId, true)
+  viewA -> tcA : cancelTask(viewA, taskId)
+  tcA -> netA : cancelTask(taskId)
+  netA -> server : handleMessageFromClient(CANCEL_TASK, connA)
+  server -> taskCtl : cancelTask(userId, taskId)
+  taskCtl -> taskDao : begin()
+  taskDao --> taskCtl : tx
+  taskCtl -> taskDao : lockTask(tx, taskId)
+  taskDao --> taskCtl : task
+  taskCtl -> taskDao : findCascade(tx, taskId)
+  taskDao --> taskCtl : affected
+  loop for each affected task
+    opt task status is Active
+      taskCtl -> resDao : releaseAll(tx, task.id)
+    end
+    taskCtl -> task : cancel()
+    taskCtl -> taskDao : save(tx, task)
+    taskCtl -> audit : record(tx, userId, CANCEL, Task, task.id)
+  end
+  taskCtl -> taskDao : commit(tx)
+  taskCtl -> server : broadcastChanges()
+  server -> sessions : broadcast(TASKS_UPDATED)
+  taskCtl --> server : affected.size()
+  server --> netA : OK(count)
+  netA --> tcA : count
+  tcA -> viewA : showResult(true)
+else (d) Field Commander reports completion and resources are released
+  fc -> cView : complete(taskId)
+  cView -> tcFC : completeTask(taskId)
+  tcFC -> netFC : completeTask(taskId)
+  netFC -> server : handleMessageFromClient(COMPLETE_TASK, connFC)
+  server -> server : requireRole(connFC, FieldCommander)
+  server -> taskCtl : completeTask(userId, taskId)
+  taskCtl -> taskDao : begin()
+  taskDao --> taskCtl : tx
+  taskCtl -> taskDao : lockTask(tx, taskId)
+  taskDao --> taskCtl : task
+  taskCtl -> resDao : isAssignedCommander(userId, taskId)
+  resDao --> taskCtl : assigned
+  taskCtl -> resDao : hasCompleteUsageData(tx, taskId)
+  resDao --> taskCtl : usageComplete
+  alt task is Active AND assigned AND usageComplete
+    taskCtl -> task : complete()
+    taskCtl -> taskDao : save(tx, task)
+    taskCtl -> resDao : releaseAll(tx, taskId)
+    taskCtl -> audit : record(tx, userId, COMPLETE, Task, taskId)
+    taskCtl -> taskDao : findDependents(tx, taskId)
+    taskDao --> taskCtl : dependents
+    loop for each dependent task
+      taskCtl -> taskDao : allPredecessorsCompleted(tx, dependent.id)
+      taskDao --> taskCtl : allDone
+      opt dependent is Blocked AND allDone
+        taskCtl -> dep : markReady()
+        taskCtl -> taskDao : save(tx, dependent)
+        taskCtl -> audit : record(tx, userId, PROMOTE_READY, Task, dependent.id)
+      end
+    end
+    taskCtl -> taskDao : commit(tx)
+    taskCtl -> server : broadcastChanges()
+    server -> sessions : broadcast(TASKS_UPDATED)
+    taskCtl --> server : COMPLETED
+    server --> netFC : OK
+    netFC --> tcFC : done
+    tcFC -> cView : showCompletionSuccess(message)
+  else otherwise
+    taskCtl -> taskDao : rollback(tx)
+    taskCtl --> server : NOT_ACTIVE, NOT_AUTHORIZED or MISSING_USAGE_DATA
+    server --> netFC : CONFLICT or BAD_REQUEST
+    netFC --> tcFC : error
+    tcFC -> cView : showCompletionError(message)
+  end
+end
+@enduml

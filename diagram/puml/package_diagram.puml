@@ -1,0 +1,86 @@
+@startuml
+title Package Diagram - CrisisSync Layered Architecture
+skinparam packageStyle folder
+skinparam ranksep 60
+set separator none
+hide empty members
+hide circle
+
+' One representative class per package: the VP importer skips empty packages.
+' Names are written package::Class so that they do not overwrite the class diagram.
+package "client" {
+  package "client.boundary" {
+    class "client.boundary::DispatcherView" as c1
+  }
+  package "client.control" {
+    class "client.control::ReservationClientController" as c2
+  }
+  class "client::CrisisClient" as CrisisClient
+}
+
+package "server" {
+  class "server::CrisisServer" as CrisisServer
+  package "server.boundary" {
+    class "server.boundary::ServerMonitorView" as c11
+  }
+  package "server.control" {
+    class "server.control::ReservationController" as c3
+  }
+  package "server.dao" {
+    class "server.dao::TaskDao" as c4
+  }
+}
+
+package "common" {
+  package "common.protocol" {
+    class "common.protocol::Messages" as c5
+  }
+  package "common.entity" {
+    class "common.entity::Task" as c6
+  }
+}
+
+package "infrastructure" {
+  package "javafx" {
+    class "javafx::Application" as c7
+  }
+  package "ocsfplus" {
+    class "ocsfplus::EnhancedServer" as c8
+  }
+  package "ocsf" {
+    class "ocsf::AbstractServer" as c9
+  }
+  package "java.sql" {
+    class "java.sql::Connection" as c10
+  }
+}
+
+' ---- client side ----
+"client.boundary" ..> "client.control" : <<access>>
+"client.boundary" ..> "javafx" : <<import>>
+"client.control" ..> CrisisClient : <<access>>
+"client.control" ..> "common.entity" : <<import>>
+"client.control" ..> "javafx" : <<import>>
+CrisisClient ..> "common.protocol" : <<import>>
+CrisisClient ..> "common.entity" : <<import>>
+CrisisClient ..> "ocsfplus" : <<import>>
+
+' ---- server side ----
+CrisisServer ..> "server.control" : <<access>>
+CrisisServer ..> "server.dao" : <<access>>
+CrisisServer ..> "common.protocol" : <<import>>
+CrisisServer ..> "common.entity" : <<import>>
+CrisisServer ..> "ocsfplus" : <<import>>
+CrisisServer ..> "java.sql" : <<import>>
+"server.boundary" ..> "server.control" : <<access>>
+"server.boundary" ..> "javafx" : <<import>>
+"common.protocol" ..> "common.entity" : <<import>>
+"server.control" ..> "server.dao" : <<access>>
+"server.control" ..> "common.entity" : <<import>>
+"server.control" ..> "java.sql" : <<import>>
+"server.dao" ..> "common.entity" : <<import>>
+"server.dao" ..> "java.sql" : <<import>>
+
+' ---- framework ----
+"ocsfplus" ..> "ocsf" : <<import>>
+@enduml
