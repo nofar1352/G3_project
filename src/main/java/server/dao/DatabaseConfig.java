@@ -1,10 +1,10 @@
 package server.dao;
 
 import java.io.IOException;
-import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Properties;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * MySQL connection settings for the server.
@@ -13,7 +13,7 @@ import java.util.Properties;
  * (and the defense machine) can use their own MySQL password:
  *   1. Java system property, e.g. -DMYSQL_PASSWORD=...
  *   2. Environment variable,  e.g. $env:MYSQL_PASSWORD = ...
- *   3. The file database-local.properties in the working folder (never in Git).
+ *   3. The file .env in the working folder (never in Git, see .env.example).
  *   4. Otherwise the default below. There is no default password:
  *      the server application asks for it when it starts.
  * Names: MYSQL_URL, MYSQL_USER, MYSQL_PASSWORD.
@@ -25,7 +25,7 @@ public final class DatabaseConfig {
 
     private static final String DEFAULT_USER = "root";
 
-    private static final Properties LOCAL = loadLocalFile();
+    private static final Map<String, String> LOCAL = loadEnvFile();
 
     private DatabaseConfig() {
     }
@@ -42,27 +42,33 @@ public final class DatabaseConfig {
         return setting("MYSQL_PASSWORD", "");
     }
 
-    private static Properties loadLocalFile() {
-        Properties properties = new Properties();
-        Path file = Path.of("database-local.properties");
+    // Lines of NAME=value. Everything after the first '=' is the value, so a password may contain any character.
+    private static Map<String, String> loadEnvFile() {
+        Map<String, String> values = new HashMap<>();
+        Path file = Path.of(".env");
         if (Files.exists(file)) {
-            try (Reader reader = Files.newBufferedReader(file)) {
-                properties.load(reader);
+            try {
+                for (String line : Files.readAllLines(file)) {
+                    int equals = line.indexOf('=');
+                    if (equals > 0 && !line.startsWith("#")) {
+                        values.put(line.substring(0, equals).trim(), line.substring(equals + 1).trim());
+                    }
+                }
             } catch (IOException e) {
                 throw new IllegalStateException("Cannot read " + file, e);
             }
         }
-        return properties;
+        return values;
     }
 
-    // System property first, then environment variable, then the local file, then the default.
+    // System property first, then environment variable, then .env, then the default.
     private static String setting(String name, String defaultValue) {
         String value = System.getProperty(name);
         if (value == null || value.isBlank()) {
             value = System.getenv(name);
         }
         if (value == null || value.isBlank()) {
-            value = LOCAL.getProperty(name);
+            value = LOCAL.get(name);
         }
         return (value == null || value.isBlank()) ? defaultValue : value;
     }
