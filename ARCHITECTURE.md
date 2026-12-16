@@ -8,10 +8,10 @@
 
 | Team Member | Full Name | Student ID | College Email | Responsibility |
 |---|---|---|---|---|
-| Student 1 | Nofar Anger | 324848969 | nofar.bulgaru@e.braude.ac.il | Domain entities and enums, EventDao, TaskDao, ResourceDao, UserAccountDao, ReservationController, ResourceController, and allocation strategy and control. |
-| Student 2 | Meytar Yehoshua | 211924410 | meytar.yehoshua@e.braude.ac.il | Server-side controllers, audit logging, OCSF server communication, and shared protocol. |
-| Student 3 | Michael Lucia | 213768120 | michael.lucia@e.braude.ac.il | Client-side JavaFX views, client controllers, and OCSF client communication. |
-| Student 4 | Ofir Haviv | 326397668 | ofir.haviv@e.braude.ac.il | Report generation, report data access, administrator view, report client controller, and monthly report scheduling. |
+| Student 1 | Nofar Anger | 324848969 | nofar.bulgaru@e.braude.ac.il | **Reservation and resources:** MySQL schema, entities, DAO layer, resource reservation with concurrency control, and allocation strategy. |
+| Student 2 | Meytar Yehoshua | 211924410 | meytar.yehoshua@e.braude.ac.il | **Communication and tasks:** OCSF server and broadcast, shared protocol, task completion and cancellation, audit log, prototype integration. |
+| Student 3 | Michael Lucia | 213768120 | michael.lucia@e.braude.ac.il | **Management and user interface:** JavaFX screens, client controllers, server monitor, event management and settlement. |
+| Student 4 | Ofir Haviv | 326397668 | ofir.haviv@e.braude.ac.il | **Reports and accounts:** SLA and utilization reports, administrator screen, monthly scheduler, user accounts and permissions. |
 
 **GitHub repository:** (https://github.com/nofar1352/G3_project)
 
@@ -43,9 +43,11 @@
 
 ## 3. Design Patterns
 
+The Class diagram describes the full system, and the prototype implements a small part of it. Observer is used in the prototype. Strategy and Adapter are part of the design of the full system, and are not included in the prototype code.
+
 - **Strategy:** `AllocationController` uses `AllocationStrategy`, with `ClosestAvailableStrategy` as a concrete strategy. This allows additional resource allocation criteria to be introduced without changing the allocation controller's selection logic.
 
-- **Observer:** The OCSF server broadcasts status updates to connected clients, supporting live synchronization without polling.
+- **Observer:** The OCSF server broadcasts status updates to connected clients, supporting live synchronization without polling. In the prototype, `PrototypeServer` sends `RESOURCES_UPDATED` after every successful update, and each client reloads its table.
 
 - **Adapter:** `SettlementAdapter` provides an interface to the simulated national settlement system, separating settlement logic from the external service.
 
