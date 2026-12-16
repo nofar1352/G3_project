@@ -27,9 +27,9 @@ This list covers the development work up to the final submission (Assignment 3).
 | ID | Item | Use Cases (Assignment 1) | Requirements | Priority | Est. Hours | Sprint | Status |
 |---|---|---|---|---|---|---|---|
 | PB-01 | Activity, Package, ECB Class and Sequence diagrams | All use cases | FR-01 to FR-06 | High | 11 | 1, 2, 4 | Done |
-| PB-02 | Distributed equipment prototype: OCSF server, 3 JavaFX clients and MySQL | Update Equipment Maintenance Status; Transfer Equipment Between Stations | Assignment 2, Part B | High | 7.5 | 3, 4 | Done |
+| PB-02 | Distributed equipment prototype: OCSF server, 3 JavaFX clients and MySQL | Update Equipment Maintenance Status; Transfer Equipment Between Stations | Assignment 2, Part B | High | 7 | 3, 4 | Done |
 | PB-03 | Race condition prevention and live broadcast in the prototype | Handle Reservation Conflict (Rollback) | Assignment 2, Part B | High | 3.5 | 3, 4 | Done |
-| PB-04 | MySQL schema, entities and DAO layer of the full system | All use cases | FR-01 to FR-06 | High | 6 | 3 | In progress |
+| PB-04 | MySQL schema, entities and DAO layer of the full system | All use cases | FR-01 to FR-06 | High | 4 | 3 | In progress |
 | PB-05 | Log in with username and password, one active connection per user, and permissions by role | Log In; Reject Invalid Credentials | FR-06, NFR-03; AT-07, AT-10 | High | 8 | Assignment 3 | In progress |
 | PB-06 | Manage user accounts and permissions | Manage User Accounts and Permissions | NFR-03 | Medium | 6 | Assignment 3 | In progress |
 | PB-07 | Load initial data from a file and report errors in the file | Load Initial Data; Report Data File Errors | Story | Medium | 5 | Assignment 3 | In progress |
@@ -160,20 +160,24 @@ This list covers the development work up to the final submission (Assignment 3).
 
 | Task ID | Task | Backlog Item / Requirements | Owner | Est. Hours | Status |
 |---|---|---|---|---|---|
-| S3-T1 | Create the MySQL schema | PB-04 | Nofar | 2 | Done |
-| S3-T2 | Write the entity classes and enums according to the Class diagram | PB-04 | Nofar | 2 | Done |
-| S3-T3 | Write TaskDao and ResourceDao with JDBC and PreparedStatement | PB-04; FR-01, FR-02 | Nofar | 2 | Done |
-| S3-T4 | Write ReservationController: a package is reserved in one transaction with row locking, with commit or rollback | PB-10; FR-01, FR-02 | Nofar | 2 | Done |
-| S3-T5 | Write AllocationController with the Strategy pattern | PB-11 | Nofar | 1 | Done |
-| S3-T6 | Create the Maven project and a race condition test with two threads | PB-10; NFR-02 | Nofar | 1 | Done |
-| S3-T7 | Write the OCSF server, the client connection and the shared protocol | PB-02 | Meytar | 3 | Done |
-| S3-T8 | Write the audit log, task completion and task cancellation on the server | PB-12, PB-13, PB-21; FR-03 | Meytar | 2 | Done |
+| S3-T1 | Create the MySQL schema | PB-04 | Nofar | 0.5 | Done |
+| S3-T2 | Write the entity classes and enums according to the Class diagram | PB-04 | Nofar | 1 | Done |
+| S3-T3 | Write TaskDao and ResourceDao with JDBC and PreparedStatement | PB-04; FR-01, FR-02 | Nofar | 1 | Done |
+| S3-T4 | Write ReservationController: a package is reserved in one transaction with row locking, with commit or rollback | PB-10; FR-01, FR-02 | Nofar | 1 | Done |
+| S3-T5 | Write AllocationController with the Strategy pattern | PB-11 | Nofar | 0.25 | Done |
+| S3-T6 | Create the Maven project and a race condition test with two threads | PB-10; NFR-02 | Nofar | 0.25 | Done |
+| S3-T7 | Write the OCSF server, the client connection and the shared protocol | PB-02 | Meytar | 2.5 | Done |
+| S3-T8 | Write the audit log, task completion and task cancellation on the server | PB-12, PB-13, PB-21; FR-03 | Meytar | 1.5 | Done |
+| S3-T9 | Write EventDao and the event management logic on the server | PB-04, PB-08, PB-17 | Michael | 2 | Done |
+| S3-T10 | Write the cost calculation and the settlement with the Adapter pattern | PB-17 | Michael | 1.5 | Done |
+| S3-T11 | Write UserAccountDao and the user account logic on the server | PB-04, PB-06 | Ofir | 1.5 | Done |
+| S3-T12 | Write ReportDao, the SLA and utilization report logic, and the monthly scheduler | PB-18, PB-19; FR-04, FR-05 | Ofir | 2 | Done |
 
 **Total planned hours:** 15
 
 ### Sprint 3 Review
 
-- **Completed:** S3-T1 to S3-T8. The database, the DAO layer, the OCSF server and the reservation transaction work, including a test with two competing threads.
+- **Completed:** S3-T1 to S3-T12. The database, the DAO layer, the OCSF server and the reservation transaction work, including a test with two competing threads. First versions of the event, settlement, account and report logic were also written.
 - **Carried over to Sprint 4:** None. S2-T9 is still open, and continues in Sprint 4.
 
 ### Sprint 3 Retrospective
@@ -198,7 +202,7 @@ This list covers the development work up to the final submission (Assignment 3).
 
 | Task ID | Task | Backlog Item / Requirements | Owner | Est. Hours | Status |
 |---|---|---|---|---|---|
-| S4-T1 | Write a first version of the management reports, the monthly scheduler and user accounts | PB-06, PB-18, PB-19, PB-20; FR-04 to FR-06 | Ofir | 3 | Done |
+| S4-T1 | Write the administrator screen and the report client controller, and connect them to the server | PB-18, PB-19, PB-20; FR-04 to FR-06 | Ofir | 3 | Done |
 | S4-T2 | Write the JavaFX screens, the client controllers and the server monitor | PB-02, PB-05, PB-08, PB-15 | Michael | 3.5 | Done |
 | S4-T3 | Add allocation by geographic distance, and equipment replacement | PB-11, PB-14 | Nofar | 2 | Done |
 | S4-T4 | Merge the work of all members, and separate the client, common and server layers | PB-02; Architecture | Meytar | 2 | Done |
