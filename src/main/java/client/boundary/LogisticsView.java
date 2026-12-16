@@ -2,313 +2,120 @@ package client.boundary;
 
 import client.control.EquipmentRow;
 import client.control.ResourceClientController;
-
-import javafx.beans.property.SimpleStringProperty;
-import javafx.collections.FXCollections;
+import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.geometry.Insets;
 import javafx.scene.Parent;
 import javafx.scene.control.*;
-import javafx.scene.layout.VBox;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
 
+import java.util.List;
+import java.util.function.Function;
 
+/** The equipment table, and the form that updates the selected item. */
 public class LogisticsView {
 
-    private Parent root;
+    private final Parent root;
     private final ResourceClientController controller;
 
-    private int selectedEquipmentId = -1;
-    private int expectedVersion = -1;
+    private final TableView<EquipmentRow> table = new TableView<>();
+    private final ComboBox<String> statusBox = new ComboBox<>();
+    private final TextField stationField = new TextField();
+    private final Button saveButton = new Button("Save");
+    private final Label selectedLabel = new Label();
+    private final Label message = new Label();
 
-    private boolean refreshingTable = false;
-
-    private final TextField stationField;
+    // The row as it was when the user selected it. Its version is sent with the update.
+    private EquipmentRow selected;
 
     public LogisticsView(ResourceClientController controller) {
-
         this.controller = controller;
 
-        Label title = new Label("CrisisSync - Logistics");
+        Label title = new Label("CrisisSync - Equipment");
+        title.setStyle("-fx-font-size: 24px; -fx-font-weight: bold;");
 
-        title.setStyle(
-                "-fx-font-size: 24px; -fx-font-weight: bold;");
-
-        // Equipment table
-        TableView<EquipmentRow> table = new TableView<>();
-
-        TableColumn<EquipmentRow, String> idColumn =
-                new TableColumn<>("ID");
-
-        idColumn.setCellValueFactory(data ->
-                new SimpleStringProperty(
-                        String.valueOf(data.getValue().id())));
-
-        TableColumn<EquipmentRow, String> typeColumn =
-                new TableColumn<>("Equipment Type");
-
-        typeColumn.setCellValueFactory(data ->
-                new SimpleStringProperty(
-                        data.getValue().type()));
-
-        TableColumn<EquipmentRow, String> stationColumn =
-                new TableColumn<>("Station ID");
-
-        stationColumn.setCellValueFactory(data ->
-                new SimpleStringProperty(
-                        String.valueOf(
-                                data.getValue().stationId())));
-
-        TableColumn<EquipmentRow, String> statusColumn =
-                new TableColumn<>("Status");
-
-        statusColumn.setCellValueFactory(data ->
-                new SimpleStringProperty(
-                        data.getValue().status()));
-
-        TableColumn<EquipmentRow, String> hoursColumn =
-                new TableColumn<>("Engine Hours");
-
-        hoursColumn.setCellValueFactory(data ->
-                new SimpleStringProperty(
-                        String.valueOf(
-                                data.getValue().engineHours())));
-
-        TableColumn<EquipmentRow, String> versionColumn =
-                new TableColumn<>("Version");
-
-        versionColumn.setCellValueFactory(data ->
-                new SimpleStringProperty(
-                        String.valueOf(
-                                data.getValue().version())));
-
-        // Last status update column
-        TableColumn<EquipmentRow, String> lastUpdateColumn =
-                new TableColumn<>("Last Status Update");
-
-        lastUpdateColumn.setCellValueFactory(data ->
-                new SimpleStringProperty(
-                        data.getValue().lastUpdate()));
-
-        lastUpdateColumn.setPrefWidth(180);
-
-        table.getColumns().addAll(
-                idColumn,
-                typeColumn,
-                stationColumn,
-                statusColumn,
-                hoursColumn,
-                versionColumn,
-                lastUpdateColumn
-        );
-
-        // Editing controls
-        ComboBox<String> statusBox =
-                new ComboBox<>();
-
-        statusBox.getItems().addAll(controller.getEditableStatuses());
-
-        stationField = new TextField();
-        stationField.setPromptText("Station ID");
-
-        Button saveButton = new Button("Save");
-        saveButton.setDisable(true);
-
-        Label selectedLabel =
-                new Label("Select equipment to edit");
-
-        Label message = new Label();
-        message.setWrapText(true);
-
-        // Select equipment and remember its original version
-        table.getSelectionModel()
-                .selectedItemProperty()
-                .addListener((observable, oldValue, selected) -> {
-
-                    if (refreshingTable || saveButton.isDisabled()
-                            && selectedEquipmentId > 0) {
-                        return;
-                    }
-
-                    if (selected != null) {
-
-                        selectedEquipmentId = selected.id();
-
-                        expectedVersion = selected.version();
-
-                        statusBox.setValue(selected.status());
-
-                        stationField.setText(
-                                String.valueOf(
-                                        selected.stationId()));
-
-                        selectedLabel.setText(
-                                "Equipment ID: " + selectedEquipmentId
-                                        + " | Expected Version: "
-                                        + expectedVersion);
-
-                        saveButton.setDisable(false);
-                    }
-                });
-
-        // Save status and station in one atomic operation
-        saveButton.setOnAction(event -> {
-
-            if (selectedEquipmentId <= 0
-                    || statusBox.getValue() == null) {
-
-                message.setStyle("-fx-text-fill: red;");
-                message.setText("Please select equipment and status");
-
-                return;
-            }
-            try {
-
-                int stationId = Integer.parseInt(
-                        stationField.getText().trim());
-
-                if (stationId <= 0) {
-                    throw new NumberFormatException();
-                }
-
-                saveButton.setDisable(true);
-                table.setDisable(true);
-                statusBox.setDisable(true);
-                stationField.setDisable(true);
-
-                message.setStyle("-fx-text-fill: black;");
-                message.setText("Saving equipment...");
-
-                editEquipment(
-                        selectedEquipmentId,
-                        statusBox.getValue()
-                );
-
-            } catch (NumberFormatException e) {
-
-                message.setStyle("-fx-text-fill: red;");
-                message.setText("Invalid station ID");
+        addColumn("ID", EquipmentRow::id, 60);
+        addColumn("Equipment Type", EquipmentRow::type, 160);
+        addColumn("Status", EquipmentRow::status, 110);
+        addColumn("Station ID", EquipmentRow::stationId, 90);
+        addColumn("Engine Hours", EquipmentRow::engineHours, 110);
+        addColumn("Last Status Update", EquipmentRow::lastUpdate, 170);
+        addColumn("Version", EquipmentRow::version, 80);
+        table.getSelectionModel().selectedItemProperty().addListener((o, old, row) -> {
+            if (row != null) {
+                select(row);
             }
         });
-
-        // Receive equipment updates without overwriting the edit
-        controller.setOnEquipmentLoaded(equipment -> {
-
-            refreshingTable = true;
-
-            try {
-
-                table.setItems(
-                        FXCollections.observableArrayList(equipment));
-
-                table.getSelectionModel().clearSelection();
-
-            } finally {
-
-                refreshingTable = false;
-            }
-        });
-
-        // Successful operation
-        controller.setOnSuccess(() -> {
-
-            message.setStyle("-fx-text-fill: green;");
-            message.setText("Equipment updated successfully");
-
-            selectedEquipmentId = -1;
-            expectedVersion = -1;
-
-            selectedLabel.setText("Select equipment to edit");
-
-            statusBox.setValue(null);
-            stationField.clear();
-
-            table.getSelectionModel().clearSelection();
-
-            table.setDisable(false);
-            statusBox.setDisable(false);
-            stationField.setDisable(false);
-            saveButton.setDisable(true);
-
-            controller.loadEquipment();
-        });
-
-        // Failed operation or conflict
-        controller.setOnError(error -> {
-
-            message.setStyle("-fx-text-fill: red;");
-            message.setText(error);
-
-            selectedEquipmentId = -1;
-            expectedVersion = -1;
-
-            selectedLabel.setText(
-                    "Select equipment again before saving");
-
-            statusBox.setValue(null);
-            stationField.clear();
-
-            table.getSelectionModel().clearSelection();
-
-            table.setDisable(false);
-            statusBox.setDisable(false);
-            stationField.setDisable(false);
-            saveButton.setDisable(true);
-        });
-
-        HBox statusRow = new HBox(
-                10,
-                new Label("Status:"),
-                statusBox
-        );
-
-        HBox stationRow = new HBox(
-                10,
-                new Label("Station:"),
-                stationField
-        );
 
         Button loadButton = new Button("Load Equipment");
-        loadButton.setOnAction(event -> controller.loadEquipment());
+        loadButton.setOnAction(e -> controller.loadEquipment());
+        statusBox.getItems().setAll(controller.getStatuses());
+        stationField.setPromptText("Station ID");
+        saveButton.setOnAction(e -> save());
+        message.setWrapText(true);
 
-        VBox layout = new VBox(
-                15,
-                title,
-                loadButton,
-                table,
-                selectedLabel,
-                statusRow,
-                stationRow,
-                saveButton,
-                message
-        );
-
+        VBox layout = new VBox(15, title, loadButton, table, selectedLabel,
+                new HBox(10, new Label("Status:"), statusBox),
+                new HBox(10, new Label("Station:"), stationField),
+                saveButton, message);
         layout.setPadding(new Insets(20));
-
         VBox.setVgrow(table, Priority.ALWAYS);
-
         root = layout;
+        select(null);
 
-        // Automatic server updates
+        controller.setOnEquipmentLoaded(this::showEquipment);
+        controller.setOnSuccess(() -> finish("Equipment updated successfully", "green"));
+        controller.setOnError(error -> finish(error, "red"));
         controller.subscribeToUpdates();
         controller.loadEquipment();
     }
 
-    public void editEquipment(int id, String status) {
+    private void addColumn(String name, Function<EquipmentRow, Object> value, double width) {
+        TableColumn<EquipmentRow, Object> column = new TableColumn<>(name);
+        column.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(value.apply(cell.getValue())));
+        column.setPrefWidth(width);
+        table.getColumns().add(column);
+    }
 
-        int stationId = Integer.parseInt(
-                stationField.getText().trim());
+    // A live update replaces the table, but not the form the user is filling.
+    private void showEquipment(List<EquipmentRow> equipment) {
+        table.getSelectionModel().clearSelection();
+        table.getItems().setAll(equipment);
+    }
 
-        controller.updateEquipment(
-                id,
-                status,
-                stationId,
-                expectedVersion
-        );
+    private void select(EquipmentRow row) {
+        selected = row;
+        saveButton.setDisable(row == null);
+        statusBox.setValue(row == null ? null : row.status());
+        stationField.setText(row == null ? "" : String.valueOf(row.stationId()));
+        selectedLabel.setText(row == null ? "Select equipment to edit"
+                : "Equipment ID: " + row.id() + " | Expected Version: " + row.version());
+    }
+
+    private void save() {
+        try {
+            int stationId = Integer.parseInt(stationField.getText().trim());
+            saveButton.setDisable(true);
+            controller.updateEquipment(selected.id(), statusBox.getValue(), stationId, selected.version());
+        } catch (NumberFormatException e) {
+            showMessage("Invalid station ID", "red");
+        }
+    }
+
+    // After an answer from the server the user selects again, to work on the current version.
+    private void finish(String text, String color) {
+        table.getSelectionModel().clearSelection();
+        select(null);
+        showMessage(text, color);
+    }
+
+    private void showMessage(String text, String color) {
+        message.setStyle("-fx-font-weight: bold; -fx-text-fill: " + color + ";");
+        message.setText(text);
     }
 
     public Parent getRoot() {
-
         return root;
     }
 }

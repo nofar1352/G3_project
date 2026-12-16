@@ -13,8 +13,6 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>25</maven.compiler.release>
         <javafx.version>25</javafx.version>
-        <!-- The tests are programs with main(), run by hand: they need a MySQL server. -->
-        <skipTests>true</skipTests>
     </properties>
 
     <dependencies>
@@ -32,12 +30,6 @@
             <artifactId>javafx-controls</artifactId>
             <version>${javafx.version}</version>
         </dependency>
-        <!-- JSON data loading -->
-        <dependency>
-            <groupId>com.google.code.gson</groupId>
-            <artifactId>gson</artifactId>
-            <version>2.13.2</version>
-        </dependency>
 
     </dependencies>
 
@@ -49,17 +41,6 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.14.1</version>
-            </plugin>
-
-            <!-- JavaFX application execution -->
-            <plugin>
-                <groupId>org.openjfx</groupId>
-                <artifactId>javafx-maven-plugin</artifactId>
-                <version>0.0.8</version>
-
-                <configuration>
-                    <mainClass>framework.JavaFxRuntime</mainClass>
-                </configuration>
             </plugin>
 
             <!-- "mvn package": target/G3_Prototype_Server.jar and target/G3_Prototype_Client.jar.
@@ -86,7 +67,6 @@
                                     <artifact>${project.groupId}:${project.artifactId}</artifact>
                                     <excludes>
                                         <exclude>client/**</exclude>
-                                        <exclude>framework/**</exclude>
                                     </excludes>
                                 </filter>
                                 <filter>
@@ -120,8 +100,6 @@
                                     <exclude>org.openjfx:*</exclude>
                                     <exclude>com.mysql:*</exclude>
                                     <exclude>com.google.protobuf:*</exclude>
-                                    <exclude>com.google.code.gson:*</exclude>
-                                    <exclude>com.google.errorprone:*</exclude>
                                 </excludes>
                             </artifactSet>
                             <filters>
@@ -129,7 +107,6 @@
                                     <artifact>${project.groupId}:${project.artifactId}</artifact>
                                     <excludes>
                                         <exclude>server/**</exclude>
-                                        <exclude>framework/**</exclude>
                                     </excludes>
                                 </filter>
                                 <filter>

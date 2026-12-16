@@ -14,7 +14,7 @@ public class PrototypeClientApp extends Application {
     @Override
     public void start(Stage stage) {
         stage.setTitle("CrisisSync Prototype - Client");
-        stage.setScene(new Scene(new PrototypeConnectView(session).getRoot(), 900, 680));
+        stage.setScene(new Scene(new PrototypeConnectView(session).getRoot(), 900, 700));
         stage.show();
     }
 

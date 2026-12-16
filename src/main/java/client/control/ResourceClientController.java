@@ -6,235 +6,78 @@ import common.entity.ResourceStatus;
 import javafx.application.Platform;
 
 import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
-import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
-import java.util.function.Function;
-import java.math.BigDecimal;
 
+/** Loads and updates the equipment through the server. */
 public class ResourceClientController {
 
     private static final DateTimeFormatter UPDATE_TIME =
             DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
 
-    private final ClientSessionController sessionController;
+    private final CrisisClient client;
 
-    private Runnable onSuccess = () -> {};
-    private Consumer<String> onError = message -> {};
-    private Consumer<List<EquipmentRow>> onEquipmentLoaded = list -> {};
+    private Runnable onSuccess = () -> { };
+    private Consumer<String> onError = message -> { };
+    private Consumer<List<EquipmentRow>> onEquipmentLoaded = rows -> { };
 
-    public ResourceClientController(
-            ClientSessionController sessionController) {
-
-        this.sessionController =
-                Objects.requireNonNull(sessionController);
+    public ResourceClientController(ClientSessionController session) {
+        client = session.getClient();
     }
 
-    public void updateStatus(int id, ResourceStatus status) {
-
-        execute(client -> client.updateStatus(id, status));
-    }
-
-    public void moveEquipment(int id, int stationId) {
-
-        execute(client -> client.moveEquipment(id, stationId));
-    }
-
-    public void startShift(int id, boolean available) {
-
-        execute(client -> client.startShift(id, available));
-    }
-
-    public void reportFailure(int id) {
-
-        execute(client -> client.reportFailure(id));
-    }
-
-    // Statuses a Logistics Officer may choose.
-    public List<String> getEditableStatuses() {
-        return List.of(
-                ResourceStatus.Available.name(),
-                ResourceStatus.Reserved.name(),
-                ResourceStatus.OutOfService.name());
-    }
-
-    // The screen gets display rows, never entities (ECB).
-    private static List<EquipmentRow> toRows(List<Equipment> equipment) {
-        return equipment.stream()
-                .map(e -> new EquipmentRow(
-                        e.getId(),
-                        e.getEquipmentType().name(),
-                        e.getCurrentStationId(),
-                        e.getStatus().name(),
-                        e.getEngineHours(),
-                        e.getVersion(),
-                        e.getLastStatusUpdate() == null
-                                ? "-"
-                                : e.getLastStatusUpdate().format(UPDATE_TIME)))
-                .toList();
+    public List<String> getStatuses() {
+        return Arrays.stream(ResourceStatus.values()).map(Enum::name).toList();
     }
 
     public void loadEquipment() {
-
-        CrisisClient client = sessionController.getClient();
-
-        if (client == null || !sessionController.isConnected()) {
-
-            Platform.runLater(() ->
-                    onError.accept("Not connected to server"));
-
-            return;
-        }
-
-        CompletableFuture
-                .supplyAsync(client::getAllEquipment)
-                .thenCompose(future -> future)
-                .whenComplete((equipment, error) -> {
-
-                    Platform.runLater(() -> {
-
-                        if (error == null) {
-                            onEquipmentLoaded.accept(
-                                    toRows(equipment));
-                        } else {
-
-                            Throwable cause =
-                                    error.getCause() != null
-                                            ? error.getCause()
-                                            : error;
-
-                            onError.accept(cause.getMessage());
-                        }
-                    });
-                });
+        client.getAllEquipment().whenComplete((equipment, error) -> Platform.runLater(() -> {
+            if (error != null) {
+                onError.accept(ClientSessionController.messageOf(error));
+            } else {
+                onEquipmentLoaded.accept(equipment.stream()
+                        .map(ResourceClientController::toRow).toList());
+            }
+        }));
     }
 
+    public void updateEquipment(int id, String status, int stationId, int expectedVersion) {
+        client.updateEquipment(id, ResourceStatus.valueOf(status), stationId, expectedVersion)
+                .whenComplete((ignored, error) -> Platform.runLater(() -> {
+                    if (error != null) {
+                        onError.accept(ClientSessionController.messageOf(error));
+                    } else {
+                        onSuccess.run();
+                    }
+                }));
+    }
+
+    // Reload the table whenever the server broadcasts a change.
     public void subscribeToUpdates() {
-
-        CrisisClient client = sessionController.getClient();
-
-        if (client == null || !sessionController.isConnected()) {
-
-            throw new IllegalStateException("Not connected");
-        }
-
         client.onResourcesUpdated(this::loadEquipment);
     }
 
-    private void execute(
-            Function<CrisisClient, CompletableFuture<Void>> action) {
-
-        CrisisClient client = sessionController.getClient();
-
-        if (client == null || !sessionController.isConnected()) {
-
-            Platform.runLater(() ->
-                    onError.accept("Not connected to server"));
-
-            return;
-        }
-
-        CompletableFuture
-                .supplyAsync(() -> action.apply(client))
-                .thenCompose(future -> future)
-                .whenComplete((result, error) -> {
-
-                    Platform.runLater(() -> {
-
-                        if (error == null) {
-                            onSuccess.run();
-                        } else {
-
-                            Throwable cause =
-                                    error.getCause() != null
-                                            ? error.getCause()
-                                            : error;
-
-                            onError.accept(cause.getMessage());
-                        }
-                    });
-                });
+    // The screen gets display rows, never entities (ECB).
+    private static EquipmentRow toRow(Equipment e) {
+        return new EquipmentRow(
+                e.getId(),
+                e.getEquipmentType().name(),
+                e.getCurrentStationId(),
+                e.getStatus().name(),
+                e.getEngineHours(),
+                e.getVersion(),
+                e.getLastStatusUpdate().format(UPDATE_TIME));
     }
 
     public void setOnSuccess(Runnable callback) {
-
-        this.onSuccess = Objects.requireNonNull(callback);
+        onSuccess = callback;
     }
 
     public void setOnError(Consumer<String> callback) {
-
-        this.onError = Objects.requireNonNull(callback);
+        onError = callback;
     }
 
-    public void setOnEquipmentLoaded(
-            Consumer<List<EquipmentRow>> callback) {
-
-        this.onEquipmentLoaded =
-                Objects.requireNonNull(callback);
-    }
-
-    public void updateEquipment(
-            int id,
-            String statusName,
-            int stationId,
-            int expectedVersion) {
-
-        if (id <= 0 || statusName == null
-                || stationId <= 0 || expectedVersion < 0) {
-
-            onError.accept("Invalid equipment details");
-            return;
-        }
-
-        ResourceStatus status = ResourceStatus.valueOf(statusName);
-
-        execute(client -> client.updateEquipment(
-                id,
-                status,
-                stationId,
-                expectedVersion
-        ));
-    }
-
-    public void updateUsage(
-            int taskId,
-            int usageId,
-            BigDecimal usageHours,
-            BigDecimal consumableCost) {
-
-        execute(client -> client.updateUsage(
-                taskId,
-                usageId,
-                usageHours,
-                consumableCost
-        ));
-    }
-
-    // ------------------------------------------------------------------
-    // Crew availability (Logistics Officer)
-    // ------------------------------------------------------------------
-
-    public void updateCrewAvailability(int crewMemberId, boolean available) {
-        execute(client -> client.updateCrewAvailability(crewMemberId, available));
-    }
-
-    // The crew now, and again after every change pushed by the server.
-    public void subscribeToCrew(Consumer<List<CrewRow>> onCrew) {
-        CrisisClient client = sessionController.getClient();
-        Runnable load = () -> client.getAllCrew().whenComplete((crew, error) ->
-                Platform.runLater(() -> {
-                    if (error != null) {
-                        onError.accept(ClientErrors.messageOf(error));
-                    } else {
-                        onCrew.accept(crew.stream()
-                                .map(c -> new CrewRow(c.getId(), c.getFullName(),
-                                        c.getCrewRole().name(), c.getCurrentStationId(),
-                                        c.getStatus().name(), c.getAvailability().name()))
-                                .toList());
-                    }
-                }));
-        client.onResourcesUpdated(load);
-        load.run();
+    public void setOnEquipmentLoaded(Consumer<List<EquipmentRow>> callback) {
+        onEquipmentLoaded = callback;
     }
 }

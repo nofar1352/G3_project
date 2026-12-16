@@ -20,7 +20,7 @@ public class PrototypeServerApp extends Application {
     @Override
     public void start(Stage stage) {
         if (!DatabasePasswordDialog.ensureConnected(
-                new DatabaseAccessController(DatabaseConfig.getPrototypeUrl()))) {
+                new DatabaseAccessController(DatabaseConfig.getUrl()))) {
             Platform.exit();
             return;
         }

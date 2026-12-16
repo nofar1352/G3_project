@@ -1,7 +1,7 @@
 package client.control;
 
 /**
- * One equipment line as the Logistics screen shows it.
+ * One equipment line as the screen shows it.
  * Built by ResourceClientController, so the boundary never uses an entity (ECB).
  */
 public record EquipmentRow(
@@ -9,7 +9,7 @@ public record EquipmentRow(
         String type,
         int stationId,
         String status,
-        double engineHours,
+        int engineHours,
         int version,
         String lastUpdate) {
 }
