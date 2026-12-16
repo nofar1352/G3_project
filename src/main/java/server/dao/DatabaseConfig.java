@@ -16,18 +16,14 @@ import java.util.Properties;
  *   3. The file database-local.properties in the working folder (never in Git).
  *   4. Otherwise the default below. There is no default password:
  *      the server application asks for it when it starts.
- * Names: MYSQL_URL, MYSQL_PROTO_URL, MYSQL_USER, MYSQL_PASSWORD.
+ * Names: MYSQL_URL, MYSQL_USER, MYSQL_PASSWORD.
  */
 public final class DatabaseConfig {
 
     private static final String DEFAULT_URL =
-            "jdbc:mysql://localhost:3306/CrisisSync?serverTimezone=Asia/Jerusalem&useSSL=false&allowPublicKeyRetrieval=true";
+            "jdbc:mysql://localhost:3306/crisissync_proto?serverTimezone=Asia/Jerusalem&useSSL=false&allowPublicKeyRetrieval=true";
 
     private static final String DEFAULT_USER = "root";
-
-    // The separate schema of the Assignment 2 prototype.
-    private static final String DEFAULT_PROTO_URL =
-            DEFAULT_URL.replace("/CrisisSync?", "/crisissync_proto?");
 
     private static final Properties LOCAL = loadLocalFile();
 
@@ -36,10 +32,6 @@ public final class DatabaseConfig {
 
     public static String getUrl() {
         return setting("MYSQL_URL", DEFAULT_URL);
-    }
-
-    public static String getPrototypeUrl() {
-        return setting("MYSQL_PROTO_URL", DEFAULT_PROTO_URL);
     }
 
     public static String getUser() {

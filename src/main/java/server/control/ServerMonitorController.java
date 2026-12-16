@@ -1,93 +1,49 @@
 package server.control;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
-public class ServerMonitorController
-        implements ServerEvents {
+/** Keeps the client connections and the activity log that the monitor screen shows. */
+public class ServerMonitorController implements ServerEvents {
 
-    private final List<String> clients;
-    private final List<String> logs;
+    private static final String CONNECTED = " | CONNECTED";
+    private static final String DISCONNECTED = " | DISCONNECTED";
 
-    private Runnable onUpdate = () -> {};
+    // Client ID -> "ID | IP | host name | status".
+    private final Map<String, String> clients = new LinkedHashMap<>();
+    private final List<String> logs = new ArrayList<>();
 
-    public ServerMonitorController() {
-
-        clients = new ArrayList<>();
-        logs = new ArrayList<>();
-    }
-
-    public synchronized void trackConnection(String client) {
-
-        clients.add(client + " | CONNECTED");
-
-        onUpdate.run();
-    }
-
-    public synchronized void trackDisconnection(String client) {
-
-        for (int i = 0; i < clients.size(); i++) {
-
-            String current = clients.get(i);
-
-            if (current.equals(client + " | CONNECTED")
-                    || current.startsWith(client + " | ")
-                    && current.endsWith(" | CONNECTED")) {
-
-                clients.set(i, current.substring(
-                        0, current.lastIndexOf(" | "))
-                        + " | DISCONNECTED");
-            }
-        }
-
-        onUpdate.run();
-    }
-
-    public synchronized void logConflict(int taskId) {
-
-        log("CONFLICT: Task " + taskId);
-    }
+    private Runnable onUpdate = () -> { };
 
     @Override
-    public synchronized void clientConnected(
-            String clientId, String ip, String hostName) {
-
-        trackConnection(
-                clientId + " | " + ip + " | " + hostName);
+    public synchronized void clientConnected(String clientId, String ip, String hostName) {
+        clients.put(clientId, clientId + " | " + ip + " | " + hostName + CONNECTED);
+        onUpdate.run();
     }
 
     @Override
     public synchronized void clientDisconnected(String clientId) {
-
-        trackDisconnection(clientId);
+        clients.computeIfPresent(clientId, (id, line) -> line.replace(CONNECTED, DISCONNECTED));
+        onUpdate.run();
     }
 
     @Override
     public synchronized void log(String line) {
-
         logs.add(line);
-
         onUpdate.run();
     }
 
     public synchronized List<String> getClients() {
-
-        return new ArrayList<>(clients);
+        return new ArrayList<>(clients.values());
     }
 
     public synchronized List<String> getLogs() {
-
         return new ArrayList<>(logs);
     }
 
     public synchronized void setOnUpdate(Runnable onUpdate) {
-
         this.onUpdate = onUpdate;
-    }
-
-    // Demonstration of a settlement that the external system rejects.
-    public void simulateSettlementRejection(boolean reject) {
-        SettlementAdapter.setRejectionSimulated(reject);
-        log("Settlement system simulation: " + (reject ? "REJECT" : "APPROVE"));
     }
 }

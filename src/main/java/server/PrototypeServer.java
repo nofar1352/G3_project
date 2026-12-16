@@ -1,7 +1,6 @@
 package server;
 
 import common.entity.Equipment;
-import common.entity.ResourceStatus;
 import common.protocol.Messages;
 import il.ac.braude.ocsfplus.protocol.MessageEnvelope;
 import il.ac.braude.ocsfplus.server.EnhancedServer;
@@ -42,7 +41,7 @@ public class PrototypeServer extends EnhancedServer {
 
     private MessageEnvelope handleUpdate(MessageEnvelope request, ConnectionToClient client) throws Exception {
         Messages.UpdateEquipmentRequest data = request.payloadAs(Messages.UpdateEquipmentRequest.class);
-        if (data.status() == null || data.status() == ResourceStatus.Unavailable || data.stationId() <= 0) {
+        if (data.status() == null || data.stationId() <= 0) {
             return MessageEnvelope.badRequest(request, "Select a status and a positive station ID");
         }
         String update = "UPDATE Equipment " + data.id() + " -> " + data.status()
@@ -66,7 +65,7 @@ public class PrototypeServer extends EnhancedServer {
     }
 
     private Connection openConnection() throws SQLException {
-        return DriverManager.getConnection(DatabaseConfig.getPrototypeUrl(),
+        return DriverManager.getConnection(DatabaseConfig.getUrl(),
                 DatabaseConfig.getUser(), DatabaseConfig.getPassword());
     }
 

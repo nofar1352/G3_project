@@ -1,76 +1,37 @@
 package common.entity;
 
-import java.time.*;
-import java.util.*;
+import java.time.LocalDateTime;
+import java.util.Objects;
 
+/** One row of the table Equipment. */
 public class Equipment extends Resource {
 
-    private EquipmentType equipmentType;
-    private double engineHours;
+    private final EquipmentType equipmentType;
+    private final int engineHours;
+    private final LocalDateTime lastStatusUpdate;
 
-    private LocalDateTime lastStatusUpdate;
-
-    // Original constructor
     public Equipment(int id,
                      int currentStationId,
                      ResourceStatus status,
                      int version,
                      EquipmentType equipmentType,
-                     double engineHours) {
-
-        this(id, currentStationId, status, version,
-                equipmentType, engineHours, null);
-    }
-
-    // New constructor with last status update
-    public Equipment(int id,
-                     int currentStationId,
-                     ResourceStatus status,
-                     int version,
-                     EquipmentType equipmentType,
-                     double engineHours,
+                     int engineHours,
                      LocalDateTime lastStatusUpdate) {
-
         super(id, currentStationId, status, version);
-
-        this.equipmentType =
-                Objects.requireNonNull(
-                        equipmentType, "equipmentType");
-
-        setEngineHours(engineHours);
-
-        this.lastStatusUpdate = lastStatusUpdate;
+        this.equipmentType = Objects.requireNonNull(equipmentType, "equipmentType");
+        this.engineHours = engineHours;
+        this.lastStatusUpdate = Objects.requireNonNull(lastStatusUpdate, "lastStatusUpdate");
     }
 
     public EquipmentType getEquipmentType() {
-
         return equipmentType;
     }
 
-    public void setEquipmentType(EquipmentType value) {
-
-        this.equipmentType =
-                Objects.requireNonNull(value, "equipmentType");
-    }
-
-    public double getEngineHours() {
-
+    public int getEngineHours() {
         return engineHours;
     }
 
-    public void setEngineHours(double value) {
-
-        if (!Double.isFinite(value) || value < 0) {
-
-            throw new IllegalArgumentException(
-                    "Invalid engine hours");
-        }
-
-        this.engineHours = value;
-    }
-
     public LocalDateTime getLastStatusUpdate() {
-
         return lastStatusUpdate;
     }
 }

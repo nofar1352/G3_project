@@ -39,6 +39,8 @@ Desktop.ini
 *.log
 *.tmp
 *.bak
+*.vpp.bak*
+*.vpp.lck
 *.swp
 
 # JVM crash reports

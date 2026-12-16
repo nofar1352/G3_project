@@ -1,21 +1,16 @@
 package common.entity;
 
 import java.io.Serializable;
-import java.time.*;
-import java.util.*;
+import java.util.Objects;
 
 public abstract class Resource implements Serializable {
 
-    private int id;
-    private int currentStationId;
+    private final int id;
+    private final int currentStationId;
+    private final ResourceStatus status;
+    private final int version;
 
-    // Operational and reservation status of the resource.
-    private ResourceStatus status;
-
-    private int version;
-
-    public Resource(int id, int currentStationId,
-                    ResourceStatus status, int version) {
+    protected Resource(int id, int currentStationId, ResourceStatus status, int version) {
         this.id = id;
         this.currentStationId = currentStationId;
         this.status = Objects.requireNonNull(status, "status");
@@ -30,27 +25,11 @@ public abstract class Resource implements Serializable {
         return currentStationId;
     }
 
-    public void setCurrentStationId(int value) {
-        this.currentStationId = value;
-    }
-
     public ResourceStatus getStatus() {
         return status;
     }
 
-    public void setStatus(ResourceStatus value) {
-        this.status = Objects.requireNonNull(value, "status");
-    }
-
     public int getVersion() {
         return version;
-    }
-
-    public void setVersion(int value) {
-        this.version = value;
-    }
-
-    public boolean isAvailable() {
-        return status == ResourceStatus.Available;
     }
 }

@@ -1,4 +1,4 @@
--- Assignment 2 prototype: run once in MySQL Workbench, before starting G3_Prototype_Server.jar.
+-- Assignment 2 prototype: run in MySQL Workbench before starting G3_Prototype_Server.jar.
 -- To restore the initial data before a demonstration, run it again: it rebuilds the table.
 
 CREATE DATABASE IF NOT EXISTS crisissync_proto;
