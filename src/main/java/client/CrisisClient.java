@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * OCSF client. Host and port come from the login screen. Every request is
+ * OCSF client. Host and port come from the connection screen. Every request is
  * asynchronous, and a rejected request becomes a ServerRejectedException.
  */
 public class CrisisClient extends EnhancedClient {
@@ -26,11 +26,6 @@ public class CrisisClient extends EnhancedClient {
 
     public CrisisClient(String host, int port) {
         super(host, port);
-    }
-
-    public CompletableFuture<Void> login(String username, String password) {
-        return request(Messages.LOGIN, new Messages.LoginRequest(username, password))
-                .thenApply(response -> null);
     }
 
     @SuppressWarnings("unchecked")
