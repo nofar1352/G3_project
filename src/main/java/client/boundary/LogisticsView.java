@@ -22,7 +22,7 @@ public class LogisticsView {
     private final TableView<EquipmentRow> table = new TableView<>();
     private final ComboBox<String> statusBox = new ComboBox<>();
     private final TextField stationField = new TextField();
-    private final Button saveButton = new Button("Save");
+    private final Button updateButton = new Button("Update");
     private final Label selectedLabel = new Label();
     private final Label message = new Label();
 
@@ -52,13 +52,13 @@ public class LogisticsView {
         loadButton.setOnAction(e -> controller.loadEquipment());
         statusBox.getItems().setAll(controller.getStatuses());
         stationField.setPromptText("Station ID");
-        saveButton.setOnAction(e -> save());
+        updateButton.setOnAction(e -> update());
         message.setWrapText(true);
 
         VBox layout = new VBox(15, title, loadButton, table, selectedLabel,
                 new HBox(10, new Label("Status:"), statusBox),
                 new HBox(10, new Label("Station:"), stationField),
-                saveButton, message);
+                updateButton, message);
         layout.setPadding(new Insets(20));
         VBox.setVgrow(table, Priority.ALWAYS);
         root = layout;
@@ -67,6 +67,7 @@ public class LogisticsView {
         controller.setOnEquipmentLoaded(this::showEquipment);
         controller.setOnSuccess(() -> finish("Equipment updated successfully", "green"));
         controller.setOnError(error -> finish(error, "red"));
+        controller.setOnConflict(this::showConflict);
         controller.subscribeToUpdates();
         controller.loadEquipment();
     }
@@ -86,17 +87,17 @@ public class LogisticsView {
 
     private void select(EquipmentRow row) {
         selected = row;
-        saveButton.setDisable(row == null);
+        updateButton.setDisable(row == null);
         statusBox.setValue(row == null ? null : row.status());
         stationField.setText(row == null ? "" : String.valueOf(row.stationId()));
         selectedLabel.setText(row == null ? "Select equipment to edit"
                 : "Equipment ID: " + row.id() + " | Expected Version: " + row.version());
     }
 
-    private void save() {
+    private void update() {
         try {
             int stationId = Integer.parseInt(stationField.getText().trim());
-            saveButton.setDisable(true);
+            updateButton.setDisable(true);
             controller.updateEquipment(selected.id(), statusBox.getValue(), stationId, selected.version());
         } catch (NumberFormatException e) {
             showMessage("Invalid station ID", "red");
@@ -108,6 +109,15 @@ public class LogisticsView {
         table.getSelectionModel().clearSelection();
         select(null);
         showMessage(text, color);
+    }
+
+    private void showConflict(String text) {
+        finish(text, "red");
+        Alert alert = new Alert(Alert.AlertType.WARNING, text);
+        alert.initOwner(root.getScene().getWindow());
+        alert.setTitle("Conflict Alert");
+        alert.setHeaderText("Conflict: your update was not saved");
+        alert.show();
     }
 
     private void showMessage(String text, String color) {

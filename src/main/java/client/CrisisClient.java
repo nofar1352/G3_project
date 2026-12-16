@@ -5,6 +5,7 @@ import common.entity.ResourceStatus;
 import common.protocol.Messages;
 import il.ac.braude.ocsfplus.client.EnhancedClient;
 import il.ac.braude.ocsfplus.protocol.MessageEnvelope;
+import il.ac.braude.ocsfplus.protocol.ResponseStatus;
 
 import java.io.Serializable;
 import java.util.ArrayList;
@@ -20,6 +21,14 @@ public class CrisisClient extends EnhancedClient {
     public static class ServerRejectedException extends RuntimeException {
 
         public ServerRejectedException(String message) {
+            super(message);
+        }
+    }
+
+    /** Another client changed the item first (race condition). */
+    public static class ConflictException extends ServerRejectedException {
+
+        public ConflictException(String message) {
             super(message);
         }
     }
@@ -48,6 +57,9 @@ public class CrisisClient extends EnhancedClient {
 
     private CompletableFuture<MessageEnvelope> request(Messages action, Serializable payload) {
         return sendRequest(action, payload).thenApply(response -> {
+            if (response.getStatus() == ResponseStatus.CONFLICT) {
+                throw new ConflictException(response.getErrorMessage());
+            }
             if (!response.isOk()) {
                 throw new ServerRejectedException(response.getErrorMessage());
             }

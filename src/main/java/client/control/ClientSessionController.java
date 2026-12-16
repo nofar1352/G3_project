@@ -74,10 +74,15 @@ public class ClientSessionController {
 
     // Turns a failed request into a message a user can read.
     static String messageOf(Throwable error) {
+        return causeOf(error).getMessage();
+    }
+
+    // The real error, without the wrapper that CompletableFuture adds.
+    static Throwable causeOf(Throwable error) {
         Throwable cause = error;
         while (cause instanceof CompletionException && cause.getCause() != null) {
             cause = cause.getCause();
         }
-        return cause.getMessage();
+        return cause;
     }
 }

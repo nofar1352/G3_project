@@ -20,6 +20,7 @@ public class ResourceClientController {
 
     private Runnable onSuccess = () -> { };
     private Consumer<String> onError = message -> { };
+    private Consumer<String> onConflict = message -> { };
     private Consumer<List<EquipmentRow>> onEquipmentLoaded = rows -> { };
 
     public ResourceClientController(ClientSessionController session) {
@@ -44,7 +45,10 @@ public class ResourceClientController {
     public void updateEquipment(int id, String status, int stationId, int expectedVersion) {
         client.updateEquipment(id, ResourceStatus.valueOf(status), stationId, expectedVersion)
                 .whenComplete((ignored, error) -> Platform.runLater(() -> {
-                    if (error != null) {
+                    if (error != null
+                            && ClientSessionController.causeOf(error) instanceof CrisisClient.ConflictException) {
+                        onConflict.accept(ClientSessionController.messageOf(error));
+                    } else if (error != null) {
                         onError.accept(ClientSessionController.messageOf(error));
                     } else {
                         onSuccess.run();
@@ -75,6 +79,10 @@ public class ResourceClientController {
 
     public void setOnError(Consumer<String> callback) {
         onError = callback;
+    }
+
+    public void setOnConflict(Consumer<String> callback) {
+        onConflict = callback;
     }
 
     public void setOnEquipmentLoaded(Consumer<List<EquipmentRow>> callback) {
