@@ -1,7 +1,8 @@
 # SPRINT_BACKLOG.md - CrisisSync
 
-**Course:** 61756 Software Engineering Methods, Assignment 2
-**Group Number:** 3
+**Course:** 61756 Software Engineering Methods, Assignment 2  
+**Group Number:** 3  
+**GitHub repository:** https://github.com/nofar1352/G3_project
 
 ## Team Roles and Responsibilities
 
@@ -29,29 +30,29 @@ This list covers the development work up to the final submission (Assignment 3).
 | PB-01 | Activity, Package, ECB Class and Sequence diagrams | All use cases | FR-01 to FR-06 | High | 11 | 1, 2, 4 | Done |
 | PB-02 | Distributed equipment prototype: OCSF server, 3 JavaFX clients and MySQL | Update Equipment Maintenance Status; Transfer Equipment Between Stations | Assignment 2, Part B | High | 7 | 3, 4 | Done |
 | PB-03 | Race condition prevention and live broadcast in the prototype | Handle Reservation Conflict (Rollback) | Assignment 2, Part B | High | 3.5 | 3, 4 | Done |
-| PB-04 | MySQL schema, entities and DAO layer of the full system | All use cases | FR-01 to FR-06 | High | 4 | 3 | In progress |
-| PB-05 | Log in with username and password, one active connection per user, and permissions by role | Log In; Reject Invalid Credentials | FR-06, NFR-03; AT-07, AT-10 | High | 8 | Assignment 3 | In progress |
-| PB-06 | Manage user accounts and permissions | Manage User Accounts and Permissions | NFR-03 | Medium | 6 | Assignment 3 | In progress |
-| PB-07 | Load initial data from a file and report errors in the file | Load Initial Data; Report Data File Errors | Story | Medium | 5 | Assignment 3 | In progress |
-| PB-08 | Open, monitor and filter events | Open Event; Monitor Live Event Status Screen; Filter Event List | Story | High | 8 | Assignment 3 | In progress |
-| PB-09 | Create tasks with required packages, manage dependencies, and reject cycles | Create Task; Manage Task Dependencies; Validate Dependency Graph; Reject Cyclic Dependency | FR-03 | High | 10 | Assignment 3 | In progress |
-| PB-10 | Reserve a complete resource package in one transaction | Reserve Resource Package; Reserve Resources Atomically; Handle Reservation Conflict (Rollback) | FR-01, FR-02, NFR-01, NFR-02, NFR-05; AT-01, AT-02, AT-08, AT-09, AT-12 | High | 12 | Assignment 3 | In progress |
-| PB-11 | Automatic allocation of the closest available resources, with another attempt when a resource is taken | Request Automatic Allocation; Retry with Alternative for Taken Resources | FR-01 | Medium | 8 | Assignment 3 | In progress |
-| PB-12 | Report task completion, release resources and promote dependent tasks | Report Task Completion; Release Resources; Promote Dependent Tasks | FR-03, NFR-03; AT-03, AT-04, AT-10 | High | 8 | Assignment 3 | In progress |
-| PB-13 | Cancel a task with its dependent tasks, after confirming the number of affected tasks | Cancel Task; Cascade Cancel Dependent Tasks; Re-confirm Changed Cancellation Scope | Story | High | 8 | Assignment 3 | In progress |
-| PB-14 | Report an equipment malfunction, and assign or waive a replacement | Report Equipment Malfunction; Assign Replacement Resource; Waive Missing Resource; Transfer Task Command to Replacement Commander | Story | Medium | 10 | Assignment 3 | In progress |
-| PB-15 | Crew shift start, readiness and availability | Report Shift Start and Readiness; Update Crew Member Availability; Reject Self-Unavailability While Reserved | Story | Medium | 6 | Assignment 3 | In progress |
-| PB-16 | View my events and the details of assigned tasks | View My Tasks; View Assigned Task Details | Story | Medium | 4 | Assignment 3 | In progress |
-| PB-17 | Cancel an event, or close it with cost calculation and external settlement | Cancel Event; Close Event and Settle Billing; Send Settlement Request; Handle Billing Rejection or Timeout | Story | High | 12 | Assignment 3 | In progress |
-| PB-18 | Monthly SLA compliance report, automatic and on demand | Produce SLA Compliance Report; Generate Monthly Reports; Generate Report for Selected Month | FR-04, FR-05, NFR-04, NFR-06; AT-05, AT-06, AT-11, AT-13 | High | 8 | Assignment 3 | In progress |
-| PB-19 | Monthly resource utilization report | Produce Resource Utilization Report | FR-04, FR-06 | Medium | 6 | Assignment 3 | In progress |
-| PB-20 | View reports and event history, for the System Administrator only | View Management Reports; View Event History | FR-06, NFR-03; AT-07, AT-10 | Medium | 5 | Assignment 3 | In progress |
-| PB-21 | Audit log of user actions in the full system | All use cases that change data | Story | Medium | 4 | Assignment 3 | In progress |
+| PB-04 | MySQL schema, entities and DAO layer of the full system | All use cases | FR-01 to FR-06 | High | 4 | 3, Assignment 3 | Planned |
+| PB-05 | Log in with username and password, one active connection per user, and permissions by role | Log In; Reject Invalid Credentials | FR-06, NFR-03; AT-07, AT-10 | High | 8 | Assignment 3 | Planned |
+| PB-06 | Manage user accounts and permissions | Manage User Accounts and Permissions | NFR-03 | Medium | 6 | Assignment 3 | Planned |
+| PB-07 | Load initial data from a file and report errors in the file | Load Initial Data; Report Data File Errors | Story | Medium | 5 | Assignment 3 | Planned |
+| PB-08 | Open, monitor and filter events | Open Event; Monitor Live Event Status Screen; Filter Event List | Story | High | 8 | Assignment 3 | Planned |
+| PB-09 | Create tasks with required packages, manage dependencies, and reject cycles | Create Task; Manage Task Dependencies; Validate Dependency Graph; Reject Cyclic Dependency | FR-03 | High | 10 | Assignment 3 | Planned |
+| PB-10 | Reserve a complete resource package in one transaction | Reserve Resource Package; Reserve Resources Atomically; Handle Reservation Conflict (Rollback) | FR-01, FR-02, NFR-01, NFR-02, NFR-05; AT-01, AT-02, AT-08, AT-09, AT-12 | High | 12 | Assignment 3 | Planned |
+| PB-11 | Automatic allocation of the closest available resources, with another attempt when a resource is taken | Request Automatic Allocation; Retry with Alternative for Taken Resources | FR-01 | Medium | 8 | Assignment 3 | Planned |
+| PB-12 | Report task completion, release resources and promote dependent tasks | Report Task Completion; Release Resources; Promote Dependent Tasks | FR-03, NFR-03; AT-03, AT-04, AT-10 | High | 8 | Assignment 3 | Planned |
+| PB-13 | Cancel a task with its dependent tasks, after confirming the number of affected tasks | Cancel Task; Cascade Cancel Dependent Tasks; Re-confirm Changed Cancellation Scope | Story | High | 8 | Assignment 3 | Planned |
+| PB-14 | Report an equipment malfunction, and assign or waive a replacement | Report Equipment Malfunction; Assign Replacement Resource; Waive Missing Resource; Transfer Task Command to Replacement Commander | Story | Medium | 10 | Assignment 3 | Planned |
+| PB-15 | Crew shift start, readiness and availability | Report Shift Start and Readiness; Update Crew Member Availability; Reject Self-Unavailability While Reserved | Story | Medium | 6 | Assignment 3 | Planned |
+| PB-16 | View my events and the details of assigned tasks | View My Tasks; View Assigned Task Details | Story | Medium | 4 | Assignment 3 | Planned |
+| PB-17 | Cancel an event, or close it with cost calculation and external settlement | Cancel Event; Close Event and Settle Billing; Send Settlement Request; Handle Billing Rejection or Timeout | Story | High | 12 | Assignment 3 | Planned |
+| PB-18 | Monthly SLA compliance report, automatic and on demand | Produce SLA Compliance Report; Generate Monthly Reports; Generate Report for Selected Month | FR-04, FR-05, NFR-04, NFR-06; AT-05, AT-06, AT-11, AT-13 | High | 8 | Assignment 3 | Planned |
+| PB-19 | Monthly resource utilization report | Produce Resource Utilization Report | FR-04, FR-06 | Medium | 6 | Assignment 3 | Planned |
+| PB-20 | View reports and event history, for the System Administrator only | View Management Reports; View Event History | FR-06, NFR-03; AT-07, AT-10 | Medium | 5 | Assignment 3 | Planned |
+| PB-21 | Audit log of user actions in the full system | All use cases that change data | Story | Medium | 4 | Assignment 3 | Planned |
 | PB-22 | Run all acceptance tests, including the load and repetition tests | All use cases | AT-01 to AT-13 | High | 12 | Assignment 3 | Not started |
 | PB-23 | Agree with the instructor which month an event belongs to when it spans two months | Produce SLA Compliance Report | FR-05; AT-05 | Medium | 1 | Assignment 3 | Not started |
 | PB-24 | Final integration, documentation and submission of Assignment 3 | All use cases | All FR and NFR | High | 10 | Assignment 3 | Not started |
 
-**In progress** means that a first version was written in Sprints 3 and 4, and is kept in the Git history. It is not part of the Assignment 2 prototype on `main`. The team will review, integrate and test it in Assignment 3.
+**Done** means that the item is part of the Assignment 2 submission. **Planned** means that the item belongs to Assignment 3 and is not part of the prototype on `main`. A first version of the planned items was written in Sprints 3 and 4 and is kept in the Git history. The team will review, integrate and test it in Assignment 3.
 
 ---
 
