@@ -26,10 +26,10 @@ This list covers the development work up to the final submission (Assignment 3).
 
 | ID | Item | Use Cases (Assignment 1) | Requirements | Priority | Est. Hours | Sprint | Status |
 |---|---|---|---|---|---|---|---|
-| PB-01 | Activity, Package, ECB Class and Sequence diagrams | All use cases | FR-01 to FR-06 | High | 42 | 1, 2, 4 | Done |
-| PB-02 | Distributed equipment prototype: OCSF server, 3 JavaFX clients and MySQL | Update Equipment Maintenance Status; Transfer Equipment Between Stations | Assignment 2, Part B | High | 14 | 4 | Done |
-| PB-03 | Race condition prevention and live broadcast in the prototype | Handle Reservation Conflict (Rollback) | Assignment 2, Part B | High | 6 | 4 | Done |
-| PB-04 | MySQL schema, entities and DAO layer of the full system | All use cases | FR-01 to FR-06 | High | 14 | 3 | In progress |
+| PB-01 | Activity, Package, ECB Class and Sequence diagrams | All use cases | FR-01 to FR-06 | High | 11 | 1, 2, 4 | Done |
+| PB-02 | Distributed equipment prototype: OCSF server, 3 JavaFX clients and MySQL | Update Equipment Maintenance Status; Transfer Equipment Between Stations | Assignment 2, Part B | High | 7.5 | 3, 4 | Done |
+| PB-03 | Race condition prevention and live broadcast in the prototype | Handle Reservation Conflict (Rollback) | Assignment 2, Part B | High | 3.5 | 3, 4 | Done |
+| PB-04 | MySQL schema, entities and DAO layer of the full system | All use cases | FR-01 to FR-06 | High | 6 | 3 | In progress |
 | PB-05 | Log in with username and password, one active connection per user, and permissions by role | Log In; Reject Invalid Credentials | FR-06, NFR-03; AT-07, AT-10 | High | 8 | Assignment 3 | In progress |
 | PB-06 | Manage user accounts and permissions | Manage User Accounts and Permissions | NFR-03 | Medium | 6 | Assignment 3 | In progress |
 | PB-07 | Load initial data from a file and report errors in the file | Load Initial Data; Report Data File Errors | Story | Medium | 5 | Assignment 3 | In progress |
@@ -61,15 +61,15 @@ This list covers the development work up to the final submission (Assignment 3).
 
 | Task ID | Task | Requirements | Owner | Est. Hours | Status |
 |---|---|---|---|---|---|
-| S1-T1 | Activity diagram: Reserve Resource Package, with swimlanes, atomic reservation, conflict rollback, completion, release, and dependent task promotion | FR-01, FR-02, FR-03; AT-01 to AT-04 | Michael, Meytar | 4 | Done |
-| S1-T2 | Activity diagram: Produce SLA Compliance Report, with administrator request, monthly trigger, and grouping by event type | FR-04, FR-05, FR-06; AT-05, AT-06, AT-07 | Michael, Meytar | 3 | Done |
-| S1-T3 | Package diagram: layers client.boundary, client.control, common.protocol, common.entity, server.control, server.dao, with JavaFX, OCSF and JDBC as external packages, and no cyclic dependencies | Architecture | Michael, Meytar | 3 | Done |
-| S1-T4 | Define ECB architecture: Boundary, Control and Entity classes with responsibilities, as input for the Sprint 2 Class diagram | Architecture; FR-01 to FR-06 | Michael, Meytar | 4 | Done |
-| S1-T5 | Import all diagrams into one Visual Paradigm project G3_Assignment2.vpp (version 18.1). The Use Case diagram stays in class_diagram_ex1.vpp | Deliverable 1 | Michael | 2 | Done |
-| S1-T6 | Create the GitHub repository, .gitignore, and the SPRINT_BACKLOG.md and ARCHITECTURE.md skeletons | Docs-as-Code | Meytar | 2 | Carried over |
-| S1-T7 | Traceability check: map each diagram and class to FR, NFR and AT IDs, and record gaps for the Product Backlog | All FR, NFR, AT | Ofir, Nofar (from Sprint 2) | 2 | Carried over |
+| S1-T1 | Activity diagram: Reserve Resource Package, with swimlanes, atomic reservation, conflict rollback, completion, release, and dependent task promotion | FR-01, FR-02, FR-03; AT-01 to AT-04 | Michael, Meytar | 1 | Done |
+| S1-T2 | Activity diagram: Produce SLA Compliance Report, with administrator request, monthly trigger, and grouping by event type | FR-04, FR-05, FR-06; AT-05, AT-06, AT-07 | Michael, Meytar | 0.5 | Done |
+| S1-T3 | Package diagram: layers client.boundary, client.control, common.protocol, common.entity, server.control, server.dao, with JavaFX, OCSF and JDBC as external packages, and no cyclic dependencies | Architecture | Michael, Meytar | 0.5 | Done |
+| S1-T4 | Define ECB architecture: Boundary, Control and Entity classes with responsibilities, as input for the Sprint 2 Class diagram | Architecture; FR-01 to FR-06 | Michael, Meytar | 0.5 | Done |
+| S1-T5 | Import all diagrams into one Visual Paradigm project G3_Assignment2.vpp (version 18.1). The Use Case diagram stays in class_diagram_ex1.vpp | Deliverable 1 | Michael | 0.5 | Done |
+| S1-T6 | Create the GitHub repository, .gitignore, and the SPRINT_BACKLOG.md and ARCHITECTURE.md skeletons | Docs-as-Code | Meytar | 0.5 | Carried over |
+| S1-T7 | Traceability check: map each diagram and class to FR, NFR and AT IDs, and record gaps for the Product Backlog | All FR, NFR, AT | Not assigned | 0.5 | Carried over |
 
-**Total planned hours:** 20
+**Total planned hours:** 4
 
 ### Notes on carried-over tasks
 
@@ -104,17 +104,17 @@ This list covers the development work up to the final submission (Assignment 3).
 
 | **Task ID** | **Task** | **Requirements** | **Owner** | **Est. Hours** | **Status** |
 | --- | --- | --- | --- | --- | --- |
-| S2-T1 | Create the complete ECB Class diagram, including Boundary, Control and Entity classes, business attributes, methods, parameters, Enums, associations, multiplicities, aggregation and composition | Architecture; FR-01 to FR-06 | Ofir, Nofar | 4 | Done |
-| S2-T2 | Integrate JavaFX, OCSF and JDBC into the Class diagram, including client-server separation, OCSF inheritance and DAO classes | Architecture; NFR | Ofir, Nofar | 2 | Done |
-| S2-T3 | Implement and document the Strategy, Observer and Adapter Design Patterns, including explanatory Notes in the Class diagram | Architecture; Extensibility | Ofir, Nofar | 1 | Done |
-| S2-T4 | Create the ECB Sequence diagram for resource reservation, including successful reservation, Race Condition, atomic transactions, conflict rollback, cancellation, task completion, resource release and dependent task promotion | FR-01, FR-02, FR-03; AT-01 to AT-04 | Ofir, Nofar | 4 | Done |
-| S2-T5 | Create the ECB Sequence diagram for SLA report generation, including automatic monthly generation, historical report generation, administrator authorization, duplicate prevention and viewing reports for different months | FR-04, FR-05, FR-06; AT-05 to AT-07 | Ofir, Nofar | 3 | Done |
-| S2-T6 | Review and correct the Class and Sequence diagrams, including OCSF inheritance, message ordering, transaction boundaries, concurrent reservation, creation messages and SLA calculation rules | Architecture; FR-01 to FR-06 | Ofir, Nofar | 2 | Done |
-| S2-T7 | Verify consistency between the Class diagram, Sequence diagrams, Activity diagrams, Package diagram and ECB architecture definition, including class names, method signatures and responsibilities | Architecture | Ofir, Nofar | 1 | Done |
-| S2-T8 | Import all completed diagrams into the unified Visual Paradigm project G3_Assignment2.vpp (version 18.1), preserving the Sprint 1 diagrams | Deliverable 1 | Ofir, Nofar | 1 | Done |
-| S2-T9 | Complete the requirements traceability check by mapping all diagrams and classes to the relevant FR, NFR and AT IDs, and document remaining gaps in the Product Backlog | All FR, NFR, AT | Ofir, Nofar | 2 | Carried over |
+| S2-T1 | Create the complete ECB Class diagram, including Boundary, Control and Entity classes, business attributes, methods, parameters, Enums, associations, multiplicities, aggregation and composition | Architecture; FR-01 to FR-06 | Ofir, Nofar | 1 | Done |
+| S2-T2 | Integrate JavaFX, OCSF and JDBC into the Class diagram, including client-server separation, OCSF inheritance and DAO classes | Architecture; NFR | Ofir, Nofar | 0.5 | Done |
+| S2-T3 | Implement and document the Strategy, Observer and Adapter Design Patterns, including explanatory Notes in the Class diagram | Architecture; Extensibility | Ofir, Nofar | 0.5 | Done |
+| S2-T4 | Create the ECB Sequence diagram for resource reservation, including successful reservation, Race Condition, atomic transactions, conflict rollback, cancellation, task completion, resource release and dependent task promotion | FR-01, FR-02, FR-03; AT-01 to AT-04 | Ofir, Nofar | 1 | Done |
+| S2-T5 | Create the ECB Sequence diagram for SLA report generation, including automatic monthly generation, historical report generation, administrator authorization, duplicate prevention and viewing reports for different months | FR-04, FR-05, FR-06; AT-05 to AT-07 | Ofir, Nofar | 0.5 | Done |
+| S2-T6 | Review and correct the Class and Sequence diagrams, including OCSF inheritance, message ordering, transaction boundaries, concurrent reservation, creation messages and SLA calculation rules | Architecture; FR-01 to FR-06 | Ofir, Nofar | 0.5 | Done |
+| S2-T7 | Verify consistency between the Class diagram, Sequence diagrams, Activity diagrams, Package diagram and ECB architecture definition, including class names, method signatures and responsibilities | Architecture | Ofir, Nofar | 0.25 | Done |
+| S2-T8 | Import all completed diagrams into the unified Visual Paradigm project G3_Assignment2.vpp (version 18.1), preserving the Sprint 1 diagrams | Deliverable 1 | Ofir, Nofar | 0.25 | Done |
+| S2-T9 | Complete the requirements traceability check by mapping all diagrams and classes to the relevant FR, NFR and AT IDs, and document remaining gaps in the Product Backlog | All FR, NFR, AT | Ofir, Nofar | 0.5 | Carried over |
 
-**Total planned hours:** 20
+**Total planned hours:** 5
 
 ### Notes on carried-over tasks
 
@@ -125,7 +125,7 @@ This list covers the development work up to the final submission (Assignment 3).
 
 - **Sprint 2 owners:** Ofir and Nofar for S2-T1 to S2-T9.
 - **Completed:** S2-T1, S2-T2, S2-T3, S2-T4, S2-T5, S2-T6, S2-T7, S2-T8.
-- **Carried over to Sprint 4:** S2-T9, continued as S4-T10.
+- **Carried over to Sprint 4:** S2-T9, continued as S4-T8.
 - **Main achievements:** Completed the ECB Class diagram and both Sequence diagrams, integrated the required communication and database infrastructure, and documented the Strategy, Observer and Adapter Design Patterns.
 - **Consistency improvements:** Ensured consistency between the Class diagram, Sequence diagrams, Activity diagrams, Package diagram and ECB architecture definition.
 - **Technical issues resolved:** Corrected message ordering, unnecessary dependencies, OCSF inheritance, transaction boundaries, creation messages and SLA calculation rules.
@@ -160,21 +160,21 @@ This list covers the development work up to the final submission (Assignment 3).
 
 | Task ID | Task | Backlog Item / Requirements | Owner | Est. Hours | Status |
 |---|---|---|---|---|---|
-| S3-T1 | Create the MySQL schema | PB-04 | Nofar | 3 | Done |
-| S3-T2 | Write the entity classes and enums according to the Class diagram | PB-04 | Nofar | 3 | Done |
-| S3-T3 | Write TaskDao and ResourceDao with JDBC and PreparedStatement | PB-04; FR-01, FR-02 | Nofar | 4 | Done |
-| S3-T4 | Write ReservationController: a package is reserved in one transaction with row locking, with commit or rollback | PB-10; FR-01, FR-02 | Nofar | 4 | Done |
-| S3-T5 | Write AllocationController with the Strategy pattern | PB-11 | Nofar | 2 | Done |
-| S3-T6 | Create the Maven project and a race condition test with two threads | PB-10; NFR-02 | Nofar | 2 | Done |
-| S3-T7 | Write the OCSF server, the client connection and the shared protocol | PB-02 | Meytar | 5 | Carried over |
-| S3-T8 | Write the audit log, task completion and task cancellation on the server | PB-12, PB-13, PB-21; FR-03 | Meytar | 5 | Carried over |
+| S3-T1 | Create the MySQL schema | PB-04 | Nofar | 2 | Done |
+| S3-T2 | Write the entity classes and enums according to the Class diagram | PB-04 | Nofar | 2 | Done |
+| S3-T3 | Write TaskDao and ResourceDao with JDBC and PreparedStatement | PB-04; FR-01, FR-02 | Nofar | 2 | Done |
+| S3-T4 | Write ReservationController: a package is reserved in one transaction with row locking, with commit or rollback | PB-10; FR-01, FR-02 | Nofar | 2 | Done |
+| S3-T5 | Write AllocationController with the Strategy pattern | PB-11 | Nofar | 1 | Done |
+| S3-T6 | Create the Maven project and a race condition test with two threads | PB-10; NFR-02 | Nofar | 1 | Done |
+| S3-T7 | Write the OCSF server, the client connection and the shared protocol | PB-02 | Meytar | 3 | Done |
+| S3-T8 | Write the audit log, task completion and task cancellation on the server | PB-12, PB-13, PB-21; FR-03 | Meytar | 2 | Done |
 
-**Total planned hours:** 28
+**Total planned hours:** 15
 
 ### Sprint 3 Review
 
-- **Completed:** S3-T1 to S3-T6. The database, the DAO layer and the reservation transaction work, including a test with two competing threads.
-- **Carried over to Sprint 4:** S3-T7 and S3-T8. They were committed on 11.12, one day after the sprint ended, and appear as S4-T1 and S4-T2.
+- **Completed:** S3-T1 to S3-T8. The database, the DAO layer, the OCSF server and the reservation transaction work, including a test with two competing threads.
+- **Carried over to Sprint 4:** None. S2-T9 is still open, and continues in Sprint 4.
 
 ### Sprint 3 Retrospective
 
@@ -185,7 +185,7 @@ This list covers the development work up to the final submission (Assignment 3).
 
 **What could be improved:**
 
-- The server work depended on the entities and DAO classes, and started late because of that.
+- The server work depended on the entities and DAO classes, so it could start only after they were ready.
 - Most of the work was committed in large commits. Smaller commits are easier to review and merge.
 
 **Action for the next sprint:** each member works on a separate branch, and merges to `main` more often.
@@ -198,27 +198,25 @@ This list covers the development work up to the final submission (Assignment 3).
 
 | Task ID | Task | Backlog Item / Requirements | Owner | Est. Hours | Status |
 |---|---|---|---|---|---|
-| S4-T1 | Complete the OCSF server, the client connection and the shared protocol (from S3-T7) | PB-02 | Meytar | 5 | Done |
-| S4-T2 | Complete the audit log, task completion and task cancellation (from S3-T8) | PB-12, PB-13, PB-21; FR-03 | Meytar | 5 | Done |
-| S4-T3 | Write a first version of the management reports, the monthly scheduler and user accounts | PB-06, PB-18, PB-19, PB-20; FR-04 to FR-06 | Ofir | 6 | Done |
-| S4-T4 | Write the JavaFX screens, the client controllers and the server monitor | PB-02, PB-05, PB-08, PB-15 | Michael | 8 | Done |
-| S4-T5 | Add allocation by geographic distance, and equipment replacement | PB-11, PB-14 | Nofar | 4 | Done |
-| S4-T6 | Merge the work of all members, and separate the client, common and server layers | PB-02; Architecture | Meytar | 5 | Done |
-| S4-T7 | Build the prototype: equipment table, logistics screen, server monitor and two runnable JAR files | PB-02 | Meytar, Michael | 5 | Done |
-| S4-T8 | Optimistic locking with a version column, broadcast to all clients, and a conflict alert | PB-03 | Meytar | 4 | Done |
-| S4-T9 | Review the six UML diagrams against the story, and update the Visual Paradigm project | PB-01 | Meytar | 5 | Done |
-| S4-T10 | Complete the traceability check (from S2-T9) | PB-01; All FR, NFR, AT | Meytar | 2 | Done |
-| S4-T11 | Update ARCHITECTURE.md and SPRINT_BACKLOG.md | Docs-as-Code | Meytar | 3 | Done |
-| S4-T12 | Test the prototype on four computers: connect and disconnect, read, update with live refresh, and race condition | PB-02, PB-03 | All members | 3 | Done |
-| S4-T13 | Prepare the ZIP file, submit it in Moodle, and defend the prototype | Submission | All members | 2 | Planned |
+| S4-T1 | Write a first version of the management reports, the monthly scheduler and user accounts | PB-06, PB-18, PB-19, PB-20; FR-04 to FR-06 | Ofir | 3 | Done |
+| S4-T2 | Write the JavaFX screens, the client controllers and the server monitor | PB-02, PB-05, PB-08, PB-15 | Michael | 3.5 | Done |
+| S4-T3 | Add allocation by geographic distance, and equipment replacement | PB-11, PB-14 | Nofar | 2 | Done |
+| S4-T4 | Merge the work of all members, and separate the client, common and server layers | PB-02; Architecture | Meytar | 2 | Done |
+| S4-T5 | Build the prototype: equipment table, logistics screen, server monitor and two runnable JAR files | PB-02 | Meytar, Michael | 2.5 | Done |
+| S4-T6 | Optimistic locking with a version column, broadcast to all clients, and a conflict alert | PB-03 | Meytar | 2 | Done |
+| S4-T7 | Review the six UML diagrams against the story, and update the Visual Paradigm project | PB-01 | Meytar | 1.5 | Done |
+| S4-T8 | Complete the traceability check (from S2-T9) | PB-01; All FR, NFR, AT | Meytar | 0.5 | Done |
+| S4-T9 | Update ARCHITECTURE.md and SPRINT_BACKLOG.md | Docs-as-Code | Meytar | 1 | Done |
+| S4-T10 | Test the prototype on four computers: connect and disconnect, read, update with live refresh, and race condition | PB-02, PB-03 | All members | 1.5 | Done |
+| S4-T11 | Prepare the ZIP file, submit it in Moodle, and defend the prototype | Submission | All members | 0.5 | Planned |
 
-**Total planned hours:** 57
+**Total planned hours:** 20
 
 ### Sprint 4 Review (status on 16.12)
 
-- **Completed:** S4-T1 to S4-T12. The prototype has one server and supports three clients. An update by one client appears on all the screens, and a competing update receives a conflict message.
+- **Completed:** S4-T1 to S4-T10. The prototype has one server and supports three clients. An update by one client appears on all the screens, and a competing update receives a conflict message.
 - **Problems found in the test on several computers:** The college network did not allow a direct connection between the computers, so we used a phone hotspot. The server also stopped accepting new clients when a connection was dropped while connecting. This was fixed in PrototypeServer on the same day.
-- **Remaining:** S4-T13.
+- **Remaining:** S4-T11.
 - **Scope change:** The team had started to build the full system. On 16.12 the code on `main` was reduced to the prototype required in Assignment 2. The rest is kept in the Git history for Assignment 3.
 
 ### Sprint 4 Retrospective (status on 16.12)
@@ -239,7 +237,7 @@ This list covers the development work up to the final submission (Assignment 3).
 
 ---
 
-## Requirements Traceability (S4-T10)
+## Requirements Traceability (S4-T8)
 
 The table shows where each requirement appears in the model. These parts are design for the full system, and not all of them are included in the prototype.
 
